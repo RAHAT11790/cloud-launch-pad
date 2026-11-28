@@ -1,4 +1,5 @@
 import { filterExistingHistory } from "@/lib/historyFilter";
+import { fastValue } from "@/lib/fastValue";
 import { resolveResumeTarget } from "@/lib/resumeTarget";
 import { memo, useState, useMemo, useEffect, useCallback, useRef, useLayoutEffect } from "react";
 import { countRealEpisodes, episodeNumberAt, findEpisodeIndexByNumber, formatEpisodeChip, formatEpisodeLabel, isComboEpisode } from "@/lib/episodeCombo";
@@ -1069,7 +1070,7 @@ const Index = () => {
 
   // Listen for global free access
   useEffect(() => {
-    const unsub = onValue(ref(db, "globalFreeAccess"), (snap) => {
+    const unsub = fastValue("globalFreeAccess", (snapValue) => { const snap = { val: () => snapValue };
       const data = snap.val();
       setGlobalFreeAccess(!!(data?.active && data?.expiresAt > Date.now()));
     });
@@ -1108,7 +1109,7 @@ const Index = () => {
     try {
       const u = JSON.parse(localStorage.getItem("rsanime_user") || "{}");
       if (!u.id) { setSaltIsPremium(false); return; }
-      const unsub = onValue(ref(db, `users/${u.id}/premium`), (snap) => {
+      const unsub = fastValue(`users/${u.id}/premium`, (snapValue) => { const snap = { val: () => snapValue };
         const data = snap.val();
         const isPrem = !!(data && data.active === true && data.expiresAt > Date.now());
         setSaltIsPremium(isPrem);
@@ -2040,7 +2041,7 @@ const Index = () => {
   // Custom background image from Firebase
   const [customBgImage, setCustomBgImage] = useState<string>("");
   useEffect(() => {
-    const unsub = onValue(ref(db, "settings/pinnedHeroPosts"), (snap) => {
+    const unsub = fastValue("settings/pinnedHeroPosts", (snapValue) => { const snap = { val: () => snapValue };
       const data = snap.val();
       if (data) {
         const arr = Object.entries(data).map(([k, v]: any) => ({ _key: k, ...v }));

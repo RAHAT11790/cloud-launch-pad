@@ -1,4 +1,5 @@
 import { canCountView, hasWatchedEnough } from "@/lib/viewCountRule";
+import { fastValue } from "@/lib/fastValue";
 import { openDownloadFlow, sourceDownloadFilename, freeDownloadQuality, downloadNeedsAdFlow, downloadSelectionLimit, downloadStepsFor } from "@/lib/downloadFlow";
 import { getFilenameRelayBase, filenameRelayUrl } from "@/lib/filenameRelay";
 import { Button } from "@/components/ui/button";
@@ -1621,7 +1622,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
 
   // Listen for global free access from Firebase
   useEffect(() => {
-    const unsub = onValue(ref(db, "globalFreeAccess"), (snap) => {
+    const unsub = fastValue("globalFreeAccess", (snapValue) => { const snap = { val: () => snapValue };
       const data = snap.val();
       if (data?.active && data?.expiresAt > Date.now()) {
         setGlobalFreeAccess(true);

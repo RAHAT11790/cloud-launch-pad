@@ -27,4 +27,3 @@
 - Custom download servers (`settings/downloadManager/customServers`) join the Video Servers list and share its HTTP/HTTPS switch — one URL rewrite path.
 - Cloudflare Manager redeploys pass existing Worker secrets as `inherit` bindings, or an older live manager wipes them.
 - Live domain: set only by email-service `/site-domain` (`settings/siteDomain`, `siteDomain.ts`); old hosts move with a storage hand-over from the inline `index.html` script (mirrors `domainBoot.ts`) — redirects lose logins.
-- First paint of small live Firebase settings/lists (new releases, premium, payment, categories) goes through `src/lib/fastValue.ts`: one REST read races the realtime socket and is ignored once the socket answers; guest-local paths never use REST — a slow phone socket used to hold these screens for a minute. Home card backfill never downloads legacy AN keys.

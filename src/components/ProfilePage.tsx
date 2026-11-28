@@ -1,4 +1,5 @@
 import { imageFileToDataUrl } from "@/lib/imageDataUrl";
+import { fastValue } from "@/lib/fastValue";
 import { filterExistingHistory } from "@/lib/historyFilter";
 import { useState, useRef, useEffect, forwardRef, useMemo, useCallback, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
@@ -140,7 +141,7 @@ const AccessTimer = () => {
 
   // Listen for global free access
   useEffect(() => {
-    const unsub = onValue(ref(db, "globalFreeAccess"), (snap) => {
+    const unsub = fastValue("globalFreeAccess", (snapValue) => { const snap = { val: () => snapValue };
       const data = snap.val();
       if (data?.active && data?.expiresAt > Date.now()) {
         setGlobalFree(data);
@@ -817,7 +818,7 @@ const ProfilePageInner = ({ onClose, allAnime = [], onCardClick, onContinueWatch
     }).catch(() => {});
 
     const idle = window.setTimeout(() => {
-      const unsubBkash = onValue(ref(db, "bkashSettings"), (snap) => {
+      const unsubBkash = fastValue("bkashSettings", (snapValue) => { const snap = { val: () => snapValue };
         setBkashSettings(snap.val());
       });
       const paymentQuery = query(ref(db, "bkashPayments"), orderByChild("userId"), equalTo(userId));
