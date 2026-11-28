@@ -516,7 +516,10 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
   const lastPlaybackPositionRef = useRef(0);
   const [skipIndicator, setSkipIndicator] = useState<{ side: "left" | "right" | "center"; text: string; total?: number } | null>(null);
   const skipAccumRef = useRef<{ side: "left" | "right" | null; total: number; timer: ReturnType<typeof setTimeout> | null }>({ side: null, total: 0, timer: null });
-  const [brightness, setBrightness] = useState(1);
+  const [brightness, setBrightness] = useState(() => {
+    try { const v = Number(localStorage.getItem("rs_player_brightness")); return v >= 0.3 && v <= 1.5 ? v : 1; } catch { return 1; }
+  });
+  useEffect(() => { try { localStorage.setItem("rs_player_brightness", String(brightness)); } catch { /* ignore */ } }, [brightness]);
   const [swipeState, setSwipeState] = useState<{ startX: number; startY: number; type: string | null } | null>(null);
   const [fullscreenSwipeY, setFullscreenSwipeY] = useState(0);
   const fullscreenGestureFiredRef = useRef(false);
@@ -5573,7 +5576,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                 </Button>
                 <div className="pd-top-right flex items-center justify-end overflow-x-auto scrollbar-hide">
                 {isHlsSrc ? (
-                    <Button variant="player" size="unstyled" className="player-touch-button pd-chip p3d-anim shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <Button variant="player" size="unstyled" className="player-touch-button pd-chip pd-server p3d-anim shrink-0" onClick={(e) => e.stopPropagation()}>
                     <PlayerGlyph name="server" />
                     <span>HLS</span>
                   </Button>
@@ -5582,7 +5585,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                       onPointerDown={toggleServerPanelFast}
                       onClick={stopControlPress}
                       aria-label="Video servers"
-                      className={`player-touch-button pd-chip p3d-anim shrink-0 ${showServerPanel || manualServerSelected ? 'is-on' : ''}`}
+                      className={`player-touch-button pd-chip pd-server p3d-anim shrink-0 ${showServerPanel || manualServerSelected ? 'is-on' : ''}`}
                     >
                       <PlayerGlyph name="server" />
                       <span className="pd-chip-label">{extraServers.find((x) => x.active)?.label || effectiveVideoServers[activeServerIndex]?.name || `Server ${activeServerIndex + 1}`}</span>
@@ -5655,16 +5658,6 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                       className={`player-control-chip pd-chip pd-tag p3d-anim shrink-0 ${playbackRate !== 1 ? "is-on" : ""}`}
                       aria-label="Playback speed"
                     ><span>{playbackRate}x</span></Button>
-                    {availableQualities.length > 1 && (
-                      <Button variant="player" size="unstyled"
-                        onPointerDown={toggleQualityPanelFast}
-                        onClick={stopControlPress}
-                        aria-label="Quality"
-                        className={`player-control-chip pd-chip pd-tag p3d-anim shrink-0 ${showQualityPanel || currentQuality !== "Auto" ? "is-on" : ""}`}
-                      >
-                        <span className="pd-chip-label">{currentQuality}</span>
-                      </Button>
-                    )}
                   </div>
                   <div className="pd-tools-right flex items-center shrink-0">
                     {hasLanguageMenu && (
@@ -5676,6 +5669,16 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                       >
                         {embedded.busy ? <Loader2 className="pg-glyph animate-spin" /> : <PlayerGlyph name="audio" />}
                         <span className="pd-chip-label">{embeddedAudioList.length > 0 ? embeddedAudioLabel : activePlaybackLanguage || "Language"}</span>
+                      </Button>
+                    )}
+                    {availableQualities.length > 1 && (
+                      <Button variant="player" size="unstyled"
+                        onPointerDown={toggleQualityPanelFast}
+                        onClick={stopControlPress}
+                        aria-label="Quality"
+                        className={`player-control-chip pd-chip pd-tag p3d-anim shrink-0 ${showQualityPanel || currentQuality !== "Auto" ? "is-on" : ""}`}
+                      >
+                        <span className="pd-chip-label">{currentQuality}</span>
                       </Button>
                     )}
                     <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); setCropIndex((cropIndex + 1) % 3); }} aria-label="Screen fit" title="Screen fit" className={`player-touch-button pd-chip pd-crop p3d-anim shrink-0 ${cropIndex !== 0 ? "is-on" : ""}`}>

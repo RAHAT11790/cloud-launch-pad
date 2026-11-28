@@ -501,6 +501,8 @@ div[style*="z-index: 2147483647"],
   .pd-chip .pg-glyph { width: calc(var(--pd-ico) - 2px); height: calc(var(--pd-ico) - 2px); flex-shrink: 0; }
   .pd-chip .pd-chev { width: 14px; height: 14px; opacity: 0.7; margin-left: -3px; }
   .pd-chip-label { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+  /* Server chip only: a soft rounded dark plate, no glow or shadow. */
+  .pd-chip.pd-server { background: hsl(0 0% 0% / 0.38); border: 1px solid hsl(0 0% 100% / 0.12); }
   /* Text-only chips (speed, quality) read as a small outlined tag. */
   .pd-tag > span:only-child {
     padding: 3px 7px;

@@ -91,10 +91,10 @@ export class PictureCore<P extends Pic = VideoFrame> {
 
   // Software: a few pictures in reserve absorb slow keyframes without a
   // visible hitch. Hardware frames stay few (phone decoders own a small pool).
-  private maxFrames() { return this.backend?.kind === "hardware" ? 3 : 8; }
+  private maxFrames() { return this.backend?.kind === "hardware" ? 5 : 12; }
   // Keep the decoder busy: a skipped packet gives no picture, so "done" refills too.
   // (the multi-core software decoder needs several packets in hand to keep every core busy)
-  private maxInflight() { return this.backend?.kind === "hardware" ? 4 : 12; }
+  private maxInflight() { return this.backend?.kind === "hardware" ? 6 : 14; }
 
   feed() {
     const b = this.backend;
@@ -203,7 +203,7 @@ export class PictureCore<P extends Pic = VideoFrame> {
     // after each change for the average to settle).
     const budgetMs = this.frameUs / 1000 / Math.max(0.25, this.clock.rate?.() || 1);
     const load = this.stats.decodeMs > 0 ? this.stats.decodeMs / budgetMs : 0;
-    if (load > 0.9 && level === this.skipLevel && level < SKIP_NONREF && t - this.lastStep > 1000) level += 1; // keyframes-only stays a last resort
+    if (load > 0.8 && level === this.skipLevel && level < SKIP_NONREF && t - this.lastStep > 1000) level += 1; // keyframes-only stays a last resort
     if (lag < 0.06 && load < 0.55) {
       if (!this.calmSince) this.calmSince = t;
       else if (t - this.calmSince > 6000 && level > 0) { level -= 1; this.calmSince = t; }
