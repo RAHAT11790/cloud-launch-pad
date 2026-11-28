@@ -207,6 +207,18 @@ export class PictureDecoder {
 
   private markReady = () => { this.readyWaiters.splice(0).forEach((r) => r()); };
 
+  // Page-side software decoding (old browsers): same picture reserve and the
+  // same decode-time measure the quality steps rely on as the worker path.
+  private softW = 0; private softH = 0;
+  private softFrame = (f: VideoFrame) => {
+    if (this.core && (f.codedWidth !== this.softW || f.codedHeight !== this.softH)) { this.softW = f.codedWidth; this.softH = f.codedHeight; this.core.setPictureSize(f.codedWidth, f.codedHeight); }
+    if (this.core) this.core.onFrame(f); else f.close();
+  };
+  private softDone(b: SoftwareBackend | null) {
+    if (this.core && b) this.core.stats.decodeMs = Math.round(b.decodeMs);
+    this.core?.feed();
+  }
+
   /**
    * Opens the best decoder. Normal path: one painting worker that uses the
    * phone's hardware decoder, or the built-in software decoder (its own
@@ -224,7 +236,7 @@ export class PictureDecoder {
     const hw = await HardwareBackend.create(this.track, (f) => this.core?.onFrame(f), (e) => this.hardwareFailed(e));
     if (this.destroyed) { hw?.close(); throw new Error("aborted"); }
     if (hw) { this.startPageCore(hw, "hardware"); return; }
-    const sw = await SoftwareBackend.create(this.track, (f) => this.core?.onFrame(f), (e) => this.fail(e), () => this.core?.feed());
+    const sw = await SoftwareBackend.create(this.track, this.softFrame, (e) => this.fail(e), () => this.softDone(sw));
     if (this.destroyed) { sw.close(); throw new Error("aborted"); }
     this.startPageCore(sw, "software");
   }
@@ -332,7 +344,9 @@ export class PictureDecoder {
     this.core?.close(); this.core = null;
     this.removeCanvas();
     this.mode = "none";
-    SoftwareBackend.create(this.track, (f) => this.core?.onFrame(f), (err) => this.fail(err), () => this.core?.feed()).then((sw) => {
+    let created: SoftwareBackend | null = null;
+    SoftwareBackend.create(this.track, this.softFrame, (err) => this.fail(err), () => this.softDone(created)).then((sw) => {
+      created = sw;
       if (this.destroyed) { sw.close(); return; }
       this.startPageCore(sw, "software");
       this.reset(this.video.currentTime);
