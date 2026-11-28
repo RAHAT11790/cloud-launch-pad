@@ -19,7 +19,7 @@ import { EmbeddedSubtitleLayer, SUBTITLE_FONTS } from "@/components/player/Embed
 import { EmbeddedTracksPanel } from "@/components/player/EmbeddedTracksPanel";
 import AdsterraAdManager from "@/components/AdsterraAdManager";
 import { PlayerGlyph } from "@/components/player/PlayerGlyph";
-import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, X, Lock, Unlock, ArrowLeft, ChevronRight, ChevronDown, FastForward, Crop, Check, ExternalLink, Loader2, Download, Server, Subtitles, Languages, Star, Tv, Share2, RefreshCw, Send, ChevronUp, Plus, Minus } from "lucide-react";
+import { Play, Pause, Volume2, VolumeX, Settings, X, Lock, Unlock, ArrowLeft, ChevronRight, ChevronDown, FastForward, Crop, Check, ExternalLink, Loader2, Download, Server, Subtitles, Languages, Star, Tv, Share2, RefreshCw, Send, ChevronUp, Plus, Minus } from "lucide-react";
 import type { AnimeItem, Season } from "@/data/animeData";
 import { db, ref, onValue, set, remove, get } from "@/lib/firebase";
 import { firebaseRestGet } from "@/lib/firebaseRest";
@@ -547,10 +547,12 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
     const onDown = (ev: PointerEvent) => {
       const el = (ev.target as Element | null)?.closest?.(".player-touch-button, .player-control-chip, .rs-3d") as HTMLElement | null;
       if (!el) return;
-      el.classList.remove("is-tapped");
+      // A data attribute, not a class: React rewrites className when the button's
+      // state changes (speed, play/pause), which would cut the animation off.
+      el.removeAttribute("data-tapped");
       void el.offsetWidth;
-      el.classList.add("is-tapped");
-      window.setTimeout(() => el.classList.remove("is-tapped"), 520);
+      el.setAttribute("data-tapped", "");
+      window.setTimeout(() => el.removeAttribute("data-tapped"), 520);
     };
     window.addEventListener("pointerdown", onDown, true);
     return () => window.removeEventListener("pointerdown", onDown, true);
@@ -5516,20 +5518,20 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
               Sits at top-right and does NOT cover the iframe so AN's controls remain tappable. */}
           {isEmbedPlayback && !locked && (
             <div
-              className={`absolute top-2 inset-x-2 z-30 flex items-center justify-between transition-opacity duration-200 ${showAnOverlay ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
+              className={`pd-deck pd-embed absolute top-2 inset-x-2 z-30 flex items-center justify-between transition-opacity duration-200 ${showAnOverlay ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
               onPointerEnter={(e) => { if (e.pointerType === "mouse" && anOverlayTimer.current) clearTimeout(anOverlayTimer.current); }}
               onPointerLeave={(e) => { if (e.pointerType === "mouse") scheduleAnOverlayHide(); }}
               onPointerUpCapture={() => { if (!showServerPanel) scheduleAnOverlayHide(); }}
             >
-              <button onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); handleBackPress(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }} className="player-touch-button w-9 h-9 rounded-full flex items-center justify-center bg-black/70 backdrop-blur" aria-label="Back">
-                <ArrowLeft className="w-4 h-4 text-white" />
+              <button onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); handleBackPress(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }} className="player-touch-button pd-btn" aria-label="Back">
+                <PlayerGlyph name="back" />
               </button>
               <div className="flex items-center gap-2">
               {availableQualities.filter(opt => opt.label !== "Auto").length > 1 && (
                 <div className="relative">
-                  <button onClick={(e) => { e.stopPropagation(); setShowServerPanel(!showServerPanel); }} className={`player-touch-button h-8 px-2.5 rounded-full flex items-center justify-center gap-1 bg-black/70 backdrop-blur ${manualServerSelected ? 'ring-1 ring-primary' : ''}`}>
-                    <Server className="w-3.5 h-3.5 text-white" />
-                    <span className="text-[10px] font-medium text-white">{currentQuality === "Auto" ? (availableQualities.filter(opt => opt.label !== "Auto")[0]?.label || "Server 1") : currentQuality}</span>
+                  <button onClick={(e) => { e.stopPropagation(); setShowServerPanel(!showServerPanel); }} className={`player-touch-button pd-chip ${manualServerSelected ? 'is-on' : ''}`}>
+                    <PlayerGlyph name="server" />
+                    <span className="pd-chip-label">{currentQuality === "Auto" ? (availableQualities.filter(opt => opt.label !== "Auto")[0]?.label || "Server 1") : currentQuality}</span>
                   </button>
                   {showServerPanel && (
                     <div data-player-panel="true" className="absolute top-10 right-0 player-glass rounded-xl p-2 z-30 min-w-[150px] max-h-[min(70dvh,320px)] overflow-y-auto overscroll-contain touch-pan-y shadow-lg [scrollbar-width:thin]" style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()} onWheel={stopPanelWheelPropagation}>
@@ -5543,16 +5545,16 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                   )}
                 </div>
               )}
-              <button onClick={(e) => { e.stopPropagation(); setCropIndex((cropIndex + 1) % 3); }} className="player-touch-button h-8 px-2.5 rounded-full flex items-center justify-center gap-1 bg-black/70 backdrop-blur">
-                <Crop className="w-3.5 h-3.5 text-white" />
-                <span className="text-[10px] font-medium text-white">{cropLabels[cropIndex]}</span>
+              <button onClick={(e) => { e.stopPropagation(); setCropIndex((cropIndex + 1) % 3); }} className={`player-touch-button pd-chip ${cropIndex !== 0 ? "is-on" : ""}`}>
+                <PlayerGlyph name="fit" />
+                <span>{cropLabels[cropIndex]}</span>
               </button>
               <button
                 onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }}
-                className="player-touch-button w-9 h-9 rounded-full flex items-center justify-center bg-black/70 backdrop-blur"
+                className="player-touch-button pd-btn"
                 aria-label="Fullscreen"
               >
-                {isFullscreen ? <Minimize className="w-4 h-4 text-white" /> : <Maximize className="w-4 h-4 text-white" />}
+                <PlayerGlyph name={isFullscreen ? "shrink" : "expand"} />
               </button>
               </div>
             </div>
@@ -5602,7 +5604,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                       <span>CC</span>
                     </Button>
                 )}
-                <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); lockPlayer(); }} aria-label="Lock screen" className="player-touch-button pd-btn pd-btn--sm p3d-anim shrink-0">
+                <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); lockPlayer(); }} aria-label="Lock screen" className="player-touch-button pd-btn p3d-anim shrink-0">
                   <PlayerGlyph name="lock" />
                 </Button>
                 </div>
@@ -5615,7 +5617,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                   <span className="p3d-seek-num">10</span>
                 </Button>
                 <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); togglePlay(); }} aria-label={playing ? "Pause" : "Play"} className={`player-touch-button player-touch-button--primary pd-play p3d-anim ${playing ? "" : "is-paused"}`}>
-                  <PlayerGlyph name={playing ? "pause" : "play"} className={playing ? "" : "pd-play-nudge"} />
+                  <PlayerGlyph key={playing ? "pause" : "play"} name={playing ? "pause" : "play"} className={playing ? "" : "pd-play-nudge"} />
                 </Button>
                 <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); seek(10); }} aria-label="Forward 10 seconds" className="player-touch-button pd-btn pd-seek p3d-anim p3d-seek">
                   <PlayerGlyph name="forward" />
@@ -5633,7 +5635,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                 </div>
                 <div
                   ref={progressBarRef}
-                  className="w-full h-6 flex items-center cursor-pointer relative touch-none"
+                  className="pd-scrub h-6 flex items-center cursor-pointer relative touch-none"
                   onClick={(e) => { e.stopPropagation(); handleProgressClick(e); }}
                   onTouchStart={handleProgressTouchStart}
                   onTouchMove={handleProgressTouchMove}
@@ -5654,7 +5656,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                     <Button variant="player" size="unstyled" onClick={(e) => {
                       e.stopPropagation();
                       applyPlayerVolume(boostedVolume, !muted);
-                    }} className="player-touch-button pd-btn pd-btn--sm p3d-anim shrink-0" aria-label="Toggle mute">
+                    }} className="player-touch-button pd-btn p3d-anim shrink-0" aria-label="Toggle mute">
                       <PlayerGlyph name={muted || boostedVolume <= 0 ? "mute" : "volume"} />
                     </Button>
                     <Button variant="player" size="unstyled"
@@ -5665,7 +5667,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                         const next = rates[(idx + 1) % rates.length] ?? 1;
                         setSpeed(next);
                       }}
-                      className={`player-control-chip pd-chip p3d-anim shrink-0 ${playbackRate !== 1 ? "is-on" : ""}`}
+                      className={`player-control-chip pd-chip pd-tag p3d-anim shrink-0 ${playbackRate !== 1 ? "is-on" : ""}`}
                       aria-label="Playback speed"
                     ><span>{playbackRate}x</span></Button>
                     {availableQualities.length > 1 && (
@@ -5673,7 +5675,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                         onPointerDown={toggleQualityPanelFast}
                         onClick={stopControlPress}
                         aria-label="Quality"
-                        className={`player-control-chip pd-chip p3d-anim shrink-0 ${showQualityPanel || currentQuality !== "Auto" ? "is-on" : ""}`}
+                        className={`player-control-chip pd-chip pd-tag p3d-anim shrink-0 ${showQualityPanel || currentQuality !== "Auto" ? "is-on" : ""}`}
                       >
                         <span className="pd-chip-label">{currentQuality}</span>
                       </Button>
@@ -5692,14 +5694,14 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                   </div>
                   <div className="pd-tools-right flex items-center shrink-0">
                     {onNextEpisode && (
-                      <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); onNextEpisode(); }} aria-label="Next episode" className="player-control-chip pd-btn pd-btn--sm p3d-anim shrink-0">
+                      <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); onNextEpisode(); }} aria-label="Next episode" className="player-control-chip pd-btn p3d-anim shrink-0">
                         <PlayerGlyph name="next" />
                       </Button>
                     )}
-                    <Button variant="player" size="unstyled" onPointerDown={toggleSettingsPanelFast} onClick={stopControlPress} aria-label="Settings" className={`player-touch-button pd-btn pd-btn--sm p3d-anim shrink-0 ${showSettings ? "is-on" : ""}`}>
+                    <Button variant="player" size="unstyled" onPointerDown={toggleSettingsPanelFast} onClick={stopControlPress} aria-label="Settings" className={`player-touch-button pd-btn p3d-anim shrink-0 ${showSettings ? "is-on" : ""}`}>
                       <PlayerGlyph name="settings" />
                     </Button>
-                    <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }} aria-label="Fullscreen" className="player-touch-button pd-btn pd-btn--sm p3d-anim shrink-0">
+                    <Button variant="player" size="unstyled" onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }} aria-label="Fullscreen" className="player-touch-button pd-btn p3d-anim shrink-0">
                       <PlayerGlyph name={isFullscreen ? "shrink" : "expand"} />
                     </Button>
                   </div>
@@ -5881,7 +5883,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
           {locked && showControls && (
             <div className="absolute top-3 right-3 z-20" onClick={(e) => e.stopPropagation()}>
               <button onClick={() => { setLocked(false); setShowControls(true); scheduleHideTimer(); }} aria-label="Unlock screen" className="player-touch-button player-unlock">
-                <span className="w-7 h-7 rounded-full flex items-center justify-center bg-primary/25"><Unlock className="w-4 h-4 text-primary" /></span>
+                <PlayerGlyph name="unlock" />
                 Tap to unlock
               </button>
             </div>
@@ -5893,8 +5895,8 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
           {/* Settings panel */}
           {!locked && showSettings && (
             <div data-player-panel="true" className={`${panelBaseClass} w-[min(240px,76%)]`} style={panelBaseStyle} onClick={stopPanelPointerPropagation} onTouchStart={keepPanelScrollActive} onTouchMove={keepPanelScrollActive} onTouchEnd={stopPanelPointerPropagation} onScroll={keepPanelScrollActive} onWheel={stopPanelWheelPropagation}>
-              <Button variant="player" size="unstyled" aria-label="Close settings" title="Close settings" onClick={() => setShowSettings(false)} className="player-touch-button absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center">
-                <X className="w-3 h-3" />
+              <Button variant="player" size="unstyled" aria-label="Close settings" title="Close settings" onClick={() => setShowSettings(false)} className="player-touch-button pd-close absolute top-1 right-1">
+                <PlayerGlyph name="close" />
               </Button>
               <div className="flex gap-1 mb-2 pr-6 flex-wrap">
                 <button onClick={() => setSettingsTab("speed")} className={`text-[10px] px-2.5 py-1 rounded-full font-medium transition-all ${settingsTab === "speed" ? "gradient-primary text-white" : "bg-foreground/10 hover:bg-foreground/20"}`}>

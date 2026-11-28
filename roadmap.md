@@ -1,5 +1,10 @@
 # Roadmap
 
+## Player controls redesign v2 (2026-11-28)
+- [x] Bare white line icons straight on the video (no tiles, glow or shadow), even dim + edge scrim, moderate portrait/landscape sizes.
+- [x] Round compact Add/Share/Download/Library under the player; embedded-server bar, unlock and menu close use the same icons.
+- [x] Tap animation kept when a button changes state (speed/play); real Reincarnated as a Sword E1 tested portrait + landscape (speed, settings, lock/unlock, pause).
+
 ## Crisp player controls (2026-11-25)
 - [x] Replace displaced three-layer control glyphs with one crisp icon; retain existing positions and button depth.
 - [ ] Verify Fit/Crop, settings, playback, seeking and lock with real video on phone-size screens; inspect close-up screenshots and build signal.

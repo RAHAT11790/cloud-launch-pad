@@ -431,107 +431,99 @@ div[style*="z-index: 2147483647"],
     -webkit-backdrop-filter: none;
   }
 
-  /* ===== Flat control deck =====
-     Solid smoked discs with a hairline edge; depth comes from the two-tone
-     glyphs, never from glow, blur or box-shadow. Sizes are CSS variables so
-     landscape/fullscreen simply scales the whole deck up. Motion is
-     transform/opacity only. */
+  /* ===== Player control deck (streaming-app style) =====
+     Bare white icons straight on the video — no tiles, boxes, glow or
+     box-shadow. Readability comes only from the dim + edge scrim on the
+     controls layer. Sizes are --pd-* variables; one landscape query scales
+     them. Motion is transform/opacity only (cheap on low-end phones). */
   .pd-deck {
-    --pd-pad: 10px;
-    --pd-btn: 38px;
-    --pd-btn-sm: 32px;
-    --pd-chip: 32px;
-    --pd-ico: 19px;
-    --pd-ico-sm: 17px;
-    --pd-seek: 48px;
-    --pd-seek-ico: 28px;
-    --pd-play: 64px;
-    --pd-play-ico: 30px;
-    --pd-font: 11.5px;
-    --pd-gap: 6px;
-    --pd-center-gap: 34px;
-    --pd-track: 4px;
-    --pd-knob: 13px;
+    --pd-pad-x: 6px;
+    --pd-pad-y: 4px;
+    --pd-hit: 40px;
+    --pd-ico: 22px;
+    --pd-font: 12.5px;
+    --pd-gap: 2px;
+    --pd-seek: 52px;
+    --pd-seek-ico: 34px;
+    --pd-play: 62px;
+    --pd-play-ico: 42px;
+    --pd-center-gap: 44px;
+    --pd-track: 3px;
+    --pd-knob: 12px;
   }
   .player-touch-button,
   .player-control-chip {
     position: relative;
     color: hsl(0 0% 100%);
-    background: hsl(0 0% 8% / 0.58);
-    border: 1px solid hsl(0 0% 100% / 0.14);
+    background: transparent;
+    border: 0;
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 160ms ease, opacity 160ms ease;
   }
   .player-touch-button svg,
   .player-control-chip svg { filter: none; }
   .player-touch-button:active,
-  .player-control-chip:active { transform: scale(0.9); background: hsl(0 0% 100% / 0.22); box-shadow: none; }
+  .player-control-chip:active { transform: scale(0.88); box-shadow: none; }
   .player-touch-button.is-on,
-  .player-control-chip.is-on {
-    color: hsl(var(--primary-foreground));
-    background: hsl(var(--primary));
-    border-color: hsl(var(--primary));
-    box-shadow: none;
-  }
+  .player-control-chip.is-on { color: hsl(var(--primary)); background: transparent; box-shadow: none; }
 
-  .pd-top { padding: var(--pd-pad) var(--pd-pad) 0; }
-  .pd-top-right { gap: var(--pd-gap); max-width: calc(100% - var(--pd-btn) - 8px); }
-  /* Deliberate squircle shape on every deck button (beats the Button base radius). */
+  .pd-top { padding: var(--pd-pad-y) var(--pd-pad-x) 0; }
+  .pd-top-right { gap: var(--pd-gap); max-width: calc(100% - var(--pd-hit) - 4px); }
   .pd-btn {
-    width: var(--pd-btn);
-    height: var(--pd-btn);
-    border-radius: calc(var(--pd-btn) * 0.3) !important;
+    width: var(--pd-hit);
+    height: var(--pd-hit);
+    border-radius: 9999px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 0;
   }
   .pd-btn .pg-glyph { width: var(--pd-ico); height: var(--pd-ico); }
-  .pd-btn--sm { width: var(--pd-btn-sm); height: var(--pd-btn-sm); }
-  .pd-btn--sm .pg-glyph { width: var(--pd-ico-sm); height: var(--pd-ico-sm); }
   .pd-chip {
-    height: var(--pd-chip);
-    min-width: var(--pd-chip);
-    padding: 0 11px;
-    border-radius: calc(var(--pd-chip) * 0.3) !important;
+    height: var(--pd-hit);
+    min-width: var(--pd-hit);
+    padding: 0 8px;
+    border-radius: 9999px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 5px;
     font-size: var(--pd-font);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1;
     letter-spacing: 0.01em;
     white-space: nowrap;
   }
-  .pd-chip .pg-glyph { width: var(--pd-ico-sm); height: var(--pd-ico-sm); flex-shrink: 0; }
-  .pd-chip .pd-chev { width: 13px; height: 13px; opacity: 0.75; margin-left: -2px; }
-  .pd-chip-label { max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+  .pd-chip .pg-glyph { width: calc(var(--pd-ico) - 2px); height: calc(var(--pd-ico) - 2px); flex-shrink: 0; }
+  .pd-chip .pd-chev { width: 14px; height: 14px; opacity: 0.7; margin-left: -3px; }
+  .pd-chip-label { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+  /* Text-only chips (speed, quality) read as a small outlined tag. */
+  .pd-tag > span:only-child {
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1.5px solid currentColor;
+    font-size: calc(var(--pd-font) - 1.5px);
+    font-weight: 700;
+  }
 
   .pd-center { gap: var(--pd-center-gap); }
-  .pd-seek { width: var(--pd-seek); height: var(--pd-seek); background: hsl(0 0% 8% / 0.5); }
+  .pd-seek { width: var(--pd-seek); height: var(--pd-seek); }
   .pd-seek .pg-glyph { width: var(--pd-seek-ico); height: var(--pd-seek-ico); }
   .pd-play {
     width: var(--pd-play);
     height: var(--pd-play);
-    border-radius: calc(var(--pd-play) * 0.3) !important;
+    border-radius: 9999px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
   }
-  .player-touch-button--primary {
-    color: hsl(0 0% 7%);
-    background: hsl(0 0% 100%);
-    border: 0;
-    box-shadow: none;
-  }
-  .player-touch-button--primary:active { background: hsl(0 0% 88%); }
+  .player-touch-button--primary { color: hsl(0 0% 100%); background: transparent; border: 0; box-shadow: none; }
   .player-touch-button--primary .pg-glyph { width: var(--pd-play-ico); height: var(--pd-play-ico); }
-  .pd-play-nudge { margin-left: 3px; }
+  .pd-play-nudge { margin-left: 4px; }
 
   /* Seek buttons: circular arrow with the "10" sitting in the middle */
   .p3d-seek { position: relative; }
@@ -541,54 +533,56 @@ div[style*="z-index: 2147483647"],
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: calc(var(--pd-seek-ico) * 0.36);
-    font-weight: 800;
-    padding-top: 1px;
+    font-size: calc(var(--pd-seek-ico) * 0.3);
+    font-weight: 700;
+    padding-top: 2px;
     pointer-events: none;
   }
 
-  /* Calm entrance when the deck appears: fade + small rise, no tilt or blur. */
-  .p3d-deck[data-shown="1"] .p3d-anim {
-    animation: p3d-pop 240ms cubic-bezier(.2,.8,.2,1) backwards;
-  }
-  .p3d-deck[data-shown="1"] .pd-center .p3d-anim:nth-child(1) { animation-delay: 30ms; }
-  .p3d-deck[data-shown="1"] .pd-center .p3d-anim:nth-child(3) { animation-delay: 30ms; }
+  /* Calm entrance when the deck appears: fade + tiny scale, no tilt or blur. */
+  .p3d-deck[data-shown="1"] .p3d-anim { animation: p3d-pop 220ms cubic-bezier(.2,.8,.2,1) backwards; }
   @keyframes p3d-pop {
-    0% { opacity: 0; transform: scale(0.86); }
+    0% { opacity: 0; transform: scale(0.9); }
     100% { opacity: 1; transform: scale(1); }
   }
+  /* Play <-> pause swap animates the glyph itself. */
+  .pd-play .pg-glyph { animation: pd-swap 200ms cubic-bezier(.2,.8,.2,1); }
+  @keyframes pd-swap { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
 
-  .pd-bottom { padding: 0 var(--pd-pad) var(--pd-pad); }
+  .pd-bottom { padding: 0 var(--pd-pad-x) var(--pd-pad-y); }
+  .pd-progress-row { padding: 0 8px; }
   .pd-tools-left, .pd-tools-right { gap: var(--pd-gap); }
-  .pd-tools { gap: var(--pd-gap); margin-top: 2px; }
-  .pd-time { font-size: var(--pd-font); font-weight: 700; }
-  .p3d-title p { text-shadow: 0 1px 2px hsl(0 0% 0% / 0.85); }
-  .p3d-time { color: hsl(0 0% 100%); text-shadow: 0 1px 2px hsl(0 0% 0% / 0.7); }
-  .p3d-track { height: var(--pd-track); background: hsl(0 0% 100% / 0.26); box-shadow: none; }
+  .pd-tools { gap: var(--pd-gap); }
+  .pd-time { font-size: calc(var(--pd-font) - 0.5px); font-weight: 600; letter-spacing: 0.02em; }
+  .pd-time-total { opacity: 0.7; }
+  .pd-scrub { margin: 0 8px; width: auto !important; }
+  .p3d-title p { text-shadow: none; }
+  .p3d-time { color: hsl(0 0% 100%); text-shadow: none; }
+  .p3d-track { height: var(--pd-track); background: hsl(0 0% 100% / 0.3); box-shadow: none; transition: height 140ms ease; }
+  .pd-scrub:active .p3d-track { height: calc(var(--pd-track) + 2px); }
   .p3d-fill { background: hsl(var(--primary)); box-shadow: none; }
-  .p3d-knob { width: var(--pd-knob); height: var(--pd-knob); background: hsl(0 0% 100%); border: 3px solid hsl(var(--primary)); box-shadow: none; }
+  .p3d-knob { width: var(--pd-knob); height: var(--pd-knob); background: hsl(var(--primary)); border: 0; box-shadow: none; transition: transform 140ms ease; }
+  .pd-scrub:active .p3d-knob { transform: translate(50%, -50%) scale(1.3) !important; }
 
-  /* Phone sideways / fullscreen: the whole deck scales up so every button is easy to hit. */
+  /* Phone sideways / fullscreen: same bare icons, a little larger and with more breathing room. */
   @media (orientation: landscape) and (max-height: 600px) {
     .pd-deck {
-      --pd-pad: 16px;
-      --pd-btn: 46px;
-      --pd-btn-sm: 42px;
-      --pd-chip: 40px;
-      --pd-ico: 23px;
-      --pd-ico-sm: 21px;
-      --pd-seek: 60px;
-      --pd-seek-ico: 34px;
-      --pd-play: 78px;
-      --pd-play-ico: 36px;
-      --pd-font: 13.5px;
-      --pd-gap: 10px;
-      --pd-center-gap: 64px;
-      --pd-track: 5px;
-      --pd-knob: 16px;
+      --pd-pad-x: max(14px, env(safe-area-inset-left));
+      --pd-pad-y: 10px;
+      --pd-hit: 46px;
+      --pd-ico: 25px;
+      --pd-font: 14px;
+      --pd-gap: 6px;
+      --pd-seek: 64px;
+      --pd-seek-ico: 40px;
+      --pd-play: 76px;
+      --pd-play-ico: 52px;
+      --pd-center-gap: 88px;
+      --pd-track: 4px;
+      --pd-knob: 14px;
     }
-    .pd-chip { padding: 0 15px; }
-    .pd-chip-label { max-width: 120px; }
+    .pd-chip { padding: 0 10px; }
+    .pd-chip-label { max-width: 130px; }
   }
 
   /* Right-side menu drawer (servers, quality, audio, CC, settings) */
@@ -712,13 +706,26 @@ div[style*="z-index: 2147483647"],
   .player-unlock {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 12px 0 6px;
-    height: 38px;
+    gap: 8px;
+    padding: 0 14px 0 12px;
+    height: 40px;
     border-radius: 9999px;
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: hsl(0 0% 100%);
+    background: hsl(0 0% 0% / 0.6) !important;
+    border: 1px solid hsl(0 0% 100% / 0.16) !important;
   }
+  .player-unlock .pg-glyph { width: 18px; height: 18px; color: hsl(var(--primary)); }
+  /* Small bare close button inside player menus */
+  .pd-close { width: 30px; height: 30px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; color: hsl(0 0% 100% / 0.85); }
+  .pd-close .pg-glyph { width: 17px; height: 17px; }
+  /* Top bar shown over embedded (iframe) servers: same glyphs, small smoked pills
+     because there is no scrim behind them. */
+  .pd-embed .player-touch-button { background: hsl(0 0% 0% / 0.6); border: 1px solid hsl(0 0% 100% / 0.14); }
+  .pd-embed .pd-chip { height: 34px; padding: 0 11px; }
+  .pd-embed .pd-btn { width: 36px; height: 36px; }
+  .pd-embed .pd-btn .pg-glyph, .pd-embed .pd-chip .pg-glyph { width: 18px; height: 18px; }
 
   @media (prefers-reduced-motion: reduce) {
     .p3d-deck[data-shown="1"] .p3d-anim,
@@ -730,7 +737,8 @@ div[style*="z-index: 2147483647"],
     contain: layout paint;
     will-change: opacity;
     transform: translateZ(0);
-    background: linear-gradient(to bottom, hsl(0 0% 0% / 0.44), transparent 26%, transparent 58%, hsl(0 0% 0% / 0.52));
+    /* Even dim + darker top/bottom edges keep the bare white icons readable on bright scenes. */
+    background: linear-gradient(to bottom, hsl(0 0% 0% / 0.62), hsl(0 0% 0% / 0.3) 26%, hsl(0 0% 0% / 0.3) 62%, hsl(0 0% 0% / 0.72));
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
   }
@@ -3922,22 +3930,14 @@ html[data-route="/admin"] body, html[data-route="/admin"] body * {
     box-shadow: 0 30px 70px -30px rgb(0 0 0 / 0.8);
   }
 
-  /* Controls — comfortable for mouse and remote */
-  .player-controls-layer { padding: 16px 22px !important; }
-  .player-controls-layer button svg { width: 24px !important; height: 24px !important; }
-  .player-controls-layer button { min-width: 38px; min-height: 38px; }
-  .player-controls-layer [class*="text-[10px]"],
-  .player-controls-layer [class*="text-[11px]"],
-  .player-controls-layer [class*="text-[12px]"],
-  .player-controls-layer .text-xs { font-size: 13px !important; }
-  .player-controls-layer .max-w-\[78px\],
-  .player-controls-layer .max-w-\[54px\],
-  .player-controls-layer .max-w-\[62px\] { max-width: none !important; }
-  .player-controls-layer .rounded-full[class*="w-16"],
-  .player-controls-layer .rounded-full[class*="w-14"] { width: 76px !important; height: 76px !important; }
-  .player-controls-layer .rounded-full[class*="w-16"] svg,
-  .player-controls-layer .rounded-full[class*="w-14"] svg { width: 34px !important; height: 34px !important; }
-  .player-controls-layer .h-1 { height: 5px !important; }
+  /* Controls — comfortable for mouse and remote (same bare icons, scaled by variables) */
+  .pd-deck {
+    --pd-pad-x: 18px; --pd-pad-y: 12px; --pd-hit: 46px; --pd-ico: 25px; --pd-font: 14px; --pd-gap: 6px;
+    --pd-seek: 64px; --pd-seek-ico: 40px; --pd-play: 78px; --pd-play-ico: 54px; --pd-center-gap: 96px;
+    --pd-track: 4px; --pd-knob: 14px;
+  }
+  .pd-chip-label { max-width: 160px; }
+  .player-touch-button:hover, .player-control-chip:hover { color: hsl(var(--primary)); }
 
   /* ---------- PROFILE: wide two-column dashboard ---------- */
   .profile-page-inner {
@@ -4276,21 +4276,33 @@ html.tv-mode .rs-remote-btn { width: 44px; height: 44px; }
   border-color: hsl(var(--primary) / 0.55);
   background: hsl(var(--primary) / 0.14);
 }
-/* Action tiles: icon on top, label below */
+/* Actions under the player: a round icon with a small label below, no tile box
+   (matches the app's pill/round language). Download is the one filled circle. */
+.rs-act.rs-3d { background: transparent; border: 0; }
 .rs-act {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 5px; min-width: 0; padding: 10px 4px 8px; border-radius: 16px;
-  font-size: 11px; font-weight: 700; line-height: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  gap: 6px; min-width: 0; padding: 2px 0; border-radius: 14px;
+  font-size: 11.5px; font-weight: 600; line-height: 1; color: hsl(var(--foreground) / 0.82);
 }
 .rs-act > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rs-act .pg-glyph { width: 22px; height: 22px; }
-.rs-act--download { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
-.rs-act--download svg { color: currentColor; }
-.rs-act--download:active { background: hsl(var(--primary) / 0.85); }
-.rs-act--download.is-on { color: hsl(var(--primary-foreground)); background: hsl(var(--primary) / 0.85); }
-/* The download arrow keeps nudging down so the button reads as "tap to download". */
-.rs-act--download .pg-glyph { animation: rs-dl-nudge 2.4s cubic-bezier(.4,0,.2,1) infinite; }
-@keyframes rs-dl-nudge { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(3px); } 90% { transform: translateY(-1px); } }
+.rs-act .pg-glyph {
+  box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: 9999px;
+  color: hsl(var(--foreground));
+  background: hsl(var(--foreground) / 0.08);
+  border: 1px solid hsl(var(--foreground) / 0.1);
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+.rs-act:active { transform: scale(0.92); background: transparent; }
+.rs-act.is-on { color: hsl(var(--primary)); background: transparent; border: 0; }
+.rs-act.is-on .pg-glyph { color: hsl(var(--primary)); background: hsl(var(--primary) / 0.15); border-color: hsl(var(--primary) / 0.45); }
+.rs-act--download { color: hsl(var(--primary)); }
+.rs-act--download .pg-glyph { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+.rs-act--download:active { background: transparent; }
+.rs-act--download.is-on { color: hsl(var(--primary)); background: transparent; }
+.rs-act--download.is-on .pg-glyph { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
+/* The download arrow nudges down now and then so it reads as "tap to download". */
+.rs-act--download .pg-glyph path:first-child { animation: rs-dl-nudge 2.4s cubic-bezier(.4,0,.2,1) infinite; }
+@keyframes rs-dl-nudge { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(2px); } 90% { transform: translateY(-1px); } }
 
 .rs-3d-in > * { animation: rs-rise 380ms cubic-bezier(.2,.8,.2,1) both; }
 .rs-3d-in > *:nth-child(2) { animation-delay: 50ms; }
@@ -4299,24 +4311,26 @@ html.tv-mode .rs-remote-btn { width: 44px; height: 44px; }
 @keyframes rs-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* Tap feedback for player + below-player buttons: press bounce and a soft filled ripple (no glow). */
-.player-touch-button.is-tapped,
-.player-control-chip.is-tapped,
-.rs-3d.is-tapped { animation: p3d-tap 380ms cubic-bezier(.3,1.5,.5,1) both; }
-.player-touch-button.is-tapped::before,
-.player-control-chip.is-tapped::before,
-.rs-3d.is-tapped::before {
+.player-touch-button[data-tapped],
+.player-control-chip[data-tapped],
+.rs-3d[data-tapped] { animation: p3d-tap 380ms cubic-bezier(.3,1.5,.5,1) both; }
+.player-touch-button[data-tapped]::before,
+.player-control-chip[data-tapped]::before,
+.rs-3d[data-tapped]::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: hsl(0 0% 100% / 0.35);
+  background: hsl(0 0% 100% / 0.2);
   animation: p3d-ripple 420ms ease-out both;
 }
-.rs-3d.is-tapped::before { background: hsl(var(--primary) / 0.3); }
-.rs-3d.is-tapped svg { animation: rs-icon-hop 380ms cubic-bezier(.3,1.5,.5,1) both; }
-.rs-act--download.is-tapped svg { animation: rs-dl-drop 460ms cubic-bezier(.3,1.5,.5,1) both; }
+.rs-3d[data-tapped]::before { background: hsl(var(--primary) / 0.3); }
+.rs-act[data-tapped] { animation: none; }
+.rs-act[data-tapped]::before { content: none; }
+.rs-3d[data-tapped] svg { animation: rs-icon-hop 380ms cubic-bezier(.3,1.5,.5,1) both; }
+.rs-act--download[data-tapped] svg { animation: rs-dl-drop 460ms cubic-bezier(.3,1.5,.5,1) both; }
 @keyframes p3d-tap { 0% { transform: scale(1); } 35% { transform: scale(0.84); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
 @keyframes p3d-ripple { 0% { opacity: 1; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1); } }
 @keyframes rs-icon-hop { 0% { transform: none; } 40% { transform: translateY(2px) scale(0.86); } 75% { transform: translateY(-3px) scale(1.12); } 100% { transform: none; } }
 @keyframes rs-dl-drop { 0% { transform: none; } 45% { transform: translateY(6px) scale(0.9); } 75% { transform: translateY(-2px); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .rs-act--download .pg-glyph { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rs-act--download .pg-glyph path { animation: none; } }
 
 /* Payment screenshot uploader (crypto) */
 .pg3d-proof {
