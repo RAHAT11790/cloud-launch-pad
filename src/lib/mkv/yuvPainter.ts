@@ -12,7 +12,8 @@ void main(){float y=1.1643*(texture2D(ty,uv).r-0.0625);float u=texture2D(tu,uv).
 gl_FragColor=vec4(clamp(vec3(y+k.x*v,y-k.y*u-k.z*v,y+k.w*u),0.0,1.0),1.0);}`;
 
 /** Limited-range BT.709 (HD) or BT.601 (SD) coefficients: Rv, Gu, Gv, Bu. */
-const coefficients = (h: number) => (h >= 600 ? [1.7927, 0.2132, 0.5329, 2.1124] : [1.5958, 0.3917, 0.8129, 2.0172]);
+// HD by width too: wide-screen dramas are 1280x546 / 1920x800 but still BT.709.
+const coefficients = (w: number, h: number) => (h >= 600 || w >= 1024 ? [1.7927, 0.2132, 0.5329, 2.1124] : [1.5958, 0.3917, 0.8129, 2.0172]);
 
 type Canvas = OffscreenCanvas | HTMLCanvasElement;
 
@@ -114,7 +115,7 @@ export class YuvPainter {
       this.fit(w, h);
       this.use(gl, this.yuvProg);
       const sizeChanged = w !== this.yw || h !== this.yh; // plane textures need (re)allocating
-      if (sizeChanged) { this.yw = w; this.yh = h; gl.uniform4fv(this.kLoc, coefficients(h)); }
+      if (sizeChanged) { this.yw = w; this.yh = h; gl.uniform4fv(this.kLoc, coefficients(w, h)); }
       const planes: Array<[number, number, number, number]> = [[0, w, h, 0], [1, cw, ch, w * h], [2, cw, ch, w * h + cw * ch]];
       for (const [i, pw, ph, off] of planes) {
         gl.activeTexture(gl.TEXTURE0 + i);

@@ -195,7 +195,7 @@ export class PictureDecoder {
   /** Time (s) of the picture on screen, -1 before the first one. */
   get shownSeconds() { return this.core ? this.core.shownSeconds : this.workerState?.shown ?? -1; }
   get skip() { return this.core ? this.core.skip : this.workerState?.skip ?? 0; }
-  get stats(): CoreStats { return this.core ? this.core.stats : this.workerState?.stats || { drawn: 0, dropped: 0, resyncs: 0, ticks: 0, drawMs: 0, arrived: 0, syncMs: 0, decodeMs: 0 }; }
+  get stats(): CoreStats { return this.core ? this.core.stats : this.workerState?.stats || { drawn: 0, dropped: 0, resyncs: 0, ticks: 0, drawMs: 0, arrived: 0, syncMs: 0, decodeMs: 0, paceMs: 0 }; }
   get isFailed() { return this.failed; }
   get ready() { return this.core ? this.core.ready : this.workerReady; }
 

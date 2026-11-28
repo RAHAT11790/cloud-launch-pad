@@ -34,7 +34,16 @@ export interface Pic { readonly timestamp: number; close(): void }
 export const SKIP_NONREF = 2;
 export const SKIP_KEYS = 3;
 
-export type CoreStats = { drawn: number; dropped: number; resyncs: number; ticks: number; drawMs: number; arrived: number; syncMs: number; decodeMs: number };
+export type CoreStats = { drawn: number; dropped: number; resyncs: number; ticks: number; drawMs: number; arrived: number; syncMs: number; decodeMs: number; paceMs: number };
+
+/**
+ * Decoding cost of each quality step compared with full quality (measured on
+ * a 10-bit HEVC drama: full 9.1 ms, no filters 7.0 ms, no non-reference
+ * pictures 4.0 ms per packet). Used to predict whether stepping back down
+ * would make the phone fall behind again — instead of finding out by
+ * stuttering, which made the picture rate swing every few seconds.
+ */
+const STEP_COST = [1, 0.77, 0.44, 0.15];
 
 export class PictureCore<P extends Pic = VideoFrame> {
   backend: CoreBackend | null = null;
@@ -51,8 +60,13 @@ export class PictureCore<P extends Pic = VideoFrame> {
   private skipLevel = 0;
   private calmSince = 0;
   private lastStep = 0;
+  /** Leaving keyframes-only waits for a keyframe: the skipped pictures were references. */
+  private deferredSkip = -1;
+  /** Decoded pictures held ready for the software decoder (set from the picture size). */
+  private softReserve = 12;
+  private lastPaintAt = 0;
   private closed = false;
-  readonly stats: CoreStats = { drawn: 0, dropped: 0, resyncs: 0, ticks: 0, drawMs: 0, arrived: 0, syncMs: 0, decodeMs: 0 };
+  readonly stats: CoreStats = { drawn: 0, dropped: 0, resyncs: 0, ticks: 0, drawMs: 0, arrived: 0, syncMs: 0, decodeMs: 0, paceMs: 0 };
 
   constructor(
     private readonly frameUs: number,
@@ -85,13 +99,25 @@ export class PictureCore<P extends Pic = VideoFrame> {
     this.paintAtOnce = true;
     this.needKey = true;
     this.lastOut = -1;
+    this.deferredSkip = -1;
+    this.lastPaintAt = 0;
     // Race to the wanted picture: references only, no deblocking, until it is on screen.
     this.backend?.setSkip(this.backend.kind === "software" ? Math.max(SKIP_NONREF, this.skipLevel) : 0);
   }
 
-  // Software: a few pictures in reserve absorb slow keyframes without a
-  // visible hitch. Hardware frames stay few (phone decoders own a small pool).
-  private maxFrames() { return this.backend?.kind === "hardware" ? 5 : 12; }
+  /**
+   * Software pictures held ready: about a second of video absorbs slow
+   * keyframes and busy scenes without a visible hitch (dramas use long
+   * 10-second keyframe gaps and 4 B-frames, so the decoder's work comes in
+   * bursts). Bounded by memory: ~40 MB of 8-bit pictures, 12..24 pictures.
+   */
+  setPictureSize(width: number, height: number) {
+    const bytes = Math.max(1, width * height * 1.5);
+    this.softReserve = Math.max(12, Math.min(24, Math.floor(40_000_000 / bytes)));
+  }
+
+  // Hardware frames stay few (phone decoders own a small pool).
+  private maxFrames() { return this.backend?.kind === "hardware" ? 5 : this.softReserve; }
   // Keep the decoder busy: a skipped packet gives no picture, so "done" refills too.
   // (the multi-core software decoder needs several packets in hand to keep every core busy)
   private maxInflight() { return this.backend?.kind === "hardware" ? 6 : 14; }
@@ -100,7 +126,9 @@ export class PictureCore<P extends Pic = VideoFrame> {
     const b = this.backend;
     if (!b || this.closed) return;
     while (this.queue.length && b.pending() < this.maxInflight() && this.frames.length < this.maxFrames()) {
-      b.decode(this.queue.shift()!);
+      const c = this.queue.shift()!;
+      if (this.deferredSkip >= 0 && c.key) { b.setSkip(this.deferredSkip); this.deferredSkip = -1; }
+      b.decode(c);
     }
   }
 
@@ -127,7 +155,15 @@ export class PictureCore<P extends Pic = VideoFrame> {
     try {
       const t0 = performance.now();
       this.paint(f);
-      this.stats.drawMs = Math.round((this.stats.drawMs * 0.9 + (performance.now() - t0) * 0.1) * 10) / 10;
+      const t1 = performance.now();
+      this.stats.drawMs = Math.round((this.stats.drawMs * 0.9 + (t1 - t0) * 0.1) * 10) / 10;
+      // Evenness: how far the time between two neighbouring pictures is from
+      // one picture's length (0 = perfectly even motion).
+      if (this.lastPaintAt && this.lastDrawn >= 0 && Math.abs(f.timestamp - this.lastDrawn - this.frameUs) < this.frameUs / 4) {
+        const off = Math.abs((t1 - this.lastPaintAt) - this.frameUs / 1000 / Math.max(0.25, this.clock.rate?.() || 1));
+        this.stats.paceMs = Math.round((this.stats.paceMs * 0.95 + off * 0.05) * 10) / 10;
+      }
+      this.lastPaintAt = t1;
       this.lastDrawn = f.timestamp;
       this.stats.drawn += 1;
       if (this.primed && this.clock.running()) {
@@ -185,6 +221,7 @@ export class PictureCore<P extends Pic = VideoFrame> {
       this.target = idx >= 0 ? this.queue[0].pts : now + 300_000;
       this.primed = false;
       this.paintAtOnce = false;
+      this.deferredSkip = -1;
       if (soft) { this.skipLevel = Math.min(SKIP_KEYS, this.skipLevel + 1); b.setSkip(this.skipLevel); }
       this.calmSince = 0;
       return;
@@ -204,11 +241,19 @@ export class PictureCore<P extends Pic = VideoFrame> {
     const budgetMs = this.frameUs / 1000 / Math.max(0.25, this.clock.rate?.() || 1);
     const load = this.stats.decodeMs > 0 ? this.stats.decodeMs / budgetMs : 0;
     if (load > 0.8 && level === this.skipLevel && level < SKIP_NONREF && t - this.lastStep > 1000) level += 1; // keyframes-only stays a last resort
-    if (lag < 0.06 && load < 0.55) {
+    // Step back down only when the lower step is predicted to keep up too,
+    // otherwise the picture rate would swing up and down every few seconds.
+    const lowerLoad = level > 0 ? load * STEP_COST[level - 1] / STEP_COST[level] : 1;
+    if (lag < 0.06 && load < 0.55 && lowerLoad < (level === 1 ? 0.8 : 0.9)) {
       if (!this.calmSince) this.calmSince = t;
       else if (t - this.calmSince > 6000 && level > 0) { level -= 1; this.calmSince = t; }
     } else this.calmSince = 0;
-    if (level !== this.skipLevel) { this.skipLevel = level; this.lastStep = t; b.setSkip(level); }
+    if (level !== this.skipLevel) {
+      const fromKeys = this.skipLevel === SKIP_KEYS && level < SKIP_KEYS;
+      this.skipLevel = level; this.lastStep = t;
+      if (fromKeys) this.deferredSkip = level; // the skipped pictures were references: wait for a keyframe
+      else { this.deferredSkip = -1; b.setSkip(level); }
+    }
   }
 
   private dropFrames() { this.frames.forEach((f) => f.close()); this.frames = []; }

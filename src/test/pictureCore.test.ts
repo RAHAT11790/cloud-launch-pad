@@ -84,4 +84,21 @@ describe("picture timing (H.265 software path)", () => {
     for (let ms = 4000; ms < 30000; ms += 16) { wall = ms; t.setNow(ms * 1000); t.core.stats.decodeMs = 10; t.step(); }
     expect(t.core.skip).toBe(0);
   });
+
+  it("keeps one steady quality step on a phone that is just too slow (no picture-rate swings)", () => {
+    let wall = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => wall);
+    const t = setup();
+    t.core.reset(0);
+    chunks(0, 2400, 240).forEach((c) => t.core.push(c)); // drama: a keyframe every 10 s
+    const cost = [1, 0.77, 0.44, 0.15]; // full 50 ms per picture: too slow for 24 fps
+    const changes: number[] = [];
+    let last = t.core.skip;
+    for (let ms = 0; ms < 70000; ms += 16) {
+      wall = ms; t.setNow(ms * 1000); t.core.stats.decodeMs = 50 * cost[t.core.skip];
+      t.step();
+      if (t.core.skip !== last) { changes.push(ms); last = t.core.skip; }
+    }
+    expect(changes.filter((ms) => ms > 10000)).toEqual([]);
+  });
 });

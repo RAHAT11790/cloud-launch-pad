@@ -32,14 +32,29 @@ let tickHandle: ReturnType<typeof setTimeout> | null = null;
 let stateTimer: ReturnType<typeof setInterval> | null = null;
 let clockState = { t: 0, rate: 1, running: false, at: 0 };
 const wallMs = () => performance.timeOrigin + performance.now();
+const clockAt = (wall: number) => {
+  const c = clockState;
+  if (!c.running) return c.t * 1e6;
+  const ahead = Math.min(2000, Math.max(0, wall - c.at)); // the page may be busy for a moment
+  return (c.t + (ahead / 1000) * c.rate) * 1e6;
+};
+/**
+ * The page reports the sound's position a few times a second; each report
+ * is a few ms early or late. Small differences are blended in gently so the
+ * picture clock never jumps (a jump of a few ms at a picture boundary shows
+ * one picture twice and drops the next — the "stutter" in calm scenes).
+ * Pauses, seeks, speed changes and real drift (> 60 ms) are taken at once.
+ */
+const takeClock = (m: { t: number; rate: number; running: boolean; at: number }) => {
+  const c = clockState;
+  if (!m.running || !c.running || m.rate !== c.rate) { clockState = { t: m.t, rate: m.rate, running: m.running, at: m.at }; return; }
+  const predicted = clockAt(m.at) / 1e6;
+  const err = m.t - predicted;
+  clockState = { t: Math.abs(err) > 0.06 ? m.t : predicted + err * 0.2, rate: m.rate, running: true, at: m.at };
+};
 
 const clock = {
-  now() {
-    const c = clockState;
-    if (!c.running) return c.t * 1e6;
-    const ahead = Math.min(2000, Math.max(0, wallMs() - c.at)); // the page may be busy for a moment
-    return (c.t + (ahead / 1000) * c.rate) * 1e6;
-  },
+  now: () => clockAt(wallMs()),
   running: () => clockState.running,
   rate: () => clockState.rate,
 };
@@ -72,6 +87,7 @@ const hardwareBackend = async (config: VideoDecoderConfig): Promise<CoreBackend 
 
 // ---------- built-in software decoder (other worker) ----------
 let decGen = 1;
+let picW = 0; let picH = 0;
 /** Cores the software decoder uses (more than 1 inside the isolated frame). */
 let decoderThreads = 1;
 let inflight = 0;
@@ -88,6 +104,7 @@ const softwareBackend = (): Promise<CoreBackend> => new Promise((resolve, reject
     const m = e.data;
     if (m.type === "pic") {
       const buf: ArrayBuffer = m.buf;
+      if (core && (m.w !== picW || m.h !== picH)) { picW = m.w; picH = m.h; core.setPictureSize(m.w, m.h); }
       const pic: AnyPic = {
         timestamp: m.pts, width: m.w, height: m.h, data: new Uint8Array(buf),
         close: () => { try { port?.postMessage({ type: "recycle", buf }, [buf]); } catch { /* closed */ } },
@@ -138,7 +155,9 @@ const postState = () => {
   if (core) ctx.postMessage({ type: "state", gen: resetGen, shown: core.shownSeconds, skip: core.skip, ready: core.ready, stats: core.stats, painter: painter?.kind, decoder: core.backend?.kind, threads: core.backend?.kind === "software" ? decoderThreads : 0 });
 };
 
-// Wakes up right when the next picture is due.
+// Wakes up right when the next picture is due. (A timer, not the worker's
+// requestAnimationFrame: that refresh follows the page's main thread and
+// slowed to ~25/s on a busy phone, dropping pictures — measured.)
 const loop = () => {
   if (!core) return;
   core.tick();
@@ -172,7 +191,7 @@ ctx.onmessage = async (event: MessageEvent<Msg>) => {
     }
     case "port": port = msg.port; portWaiter?.(); portWaiter = null; return;
     case "chunk": core?.push({ data: msg.data, pts: msg.pts, key: msg.key }); return;
-    case "clock": clockState = { t: msg.t, rate: msg.rate, running: msg.running, at: msg.at }; return;
+    case "clock": takeClock(msg); return;
     case "reset": resetGen = msg.gen; lastReset = msg.t; core?.reset(msg.t); return;
     case "close":
       if (tickHandle) clearTimeout(tickHandle);

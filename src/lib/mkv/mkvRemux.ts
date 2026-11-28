@@ -95,6 +95,8 @@ export class VideoFragmenter {
   private pending: Array<{ data: Uint8Array; pts: number; isKey: boolean }> = [];
   private seq = 1;
   private lastDtsEnd = -1;
+  /** Decode-ahead of the B-frames (units), learned from the stream, only grows. */
+  private reorder = 0;
   constructor(private readonly header: MkvHeader, private readonly track: MkvTrack) {}
 
   private toUnits(ticks: number) {
@@ -104,7 +106,7 @@ export class VideoFragmenter {
     const ns = this.track.defaultDurationNs || 41_708_333;
     return Math.max(1, Math.round((ns * VIDEO_TIMESCALE) / 1_000_000_000));
   }
-  reset() { this.pending = []; this.lastDtsEnd = -1; }
+  reset() { this.pending = []; this.lastDtsEnd = -1; } // reorder delay is a property of the file: kept
   get pendingCount() { return this.pending.length; }
   firstPendingSeconds() { return this.pending.length ? this.pending[0].pts / VIDEO_TIMESCALE : -1; }
 
@@ -128,7 +130,14 @@ export class VideoFragmenter {
     const samples = this.pending;
     this.pending = [];
     const sorted = samples.map((s) => s.pts).sort((a, b) => a - b);
-    let dts = sorted;
+    // Decode time = presentation times in order, moved earlier by the
+    // B-frame reorder delay, so no picture is presented before it is decoded
+    // (DTS <= PTS, as every MP4 muxer writes it). Equal-to-sorted decode
+    // times gave B-frames negative offsets, which phone decoders handle
+    // poorly with 4 B-frames + pyramid (dramas).
+    sorted.forEach((d, i) => { if (d - samples[i].pts > this.reorder) this.reorder = d - samples[i].pts; });
+    const delay = Math.min(this.reorder, sorted[0]);
+    let dts = delay > 0 ? sorted.map((d) => d - delay) : sorted;
     // Keep decode time monotonic across fragments.
     if (this.lastDtsEnd >= 0 && dts[0] < this.lastDtsEnd && this.lastDtsEnd - dts[0] < this.frameUnits * 4) {
       const shift = this.lastDtsEnd - dts[0];
