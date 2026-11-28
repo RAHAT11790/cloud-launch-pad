@@ -1,7 +1,0 @@
-pyrogram
-tgcrypto
-motor
-dnspython
-aiohttp
-aiofiles
-pytz

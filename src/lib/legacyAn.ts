@@ -1,36 +1,15 @@
+// Old third-party rows (removed source) may still linger in Firebase; hide them.
 const normalize = (value: unknown) => String(value || "").trim().toLowerCase();
 
-const isLegacyAnKey = (key: unknown): boolean => {
-  const lowerKey = normalize(key);
-  return (
-    lowerKey.startsWith("an_") ||
-    lowerKey.startsWith("an-mv") ||
-    lowerKey.startsWith("an_mv_") ||
-    lowerKey.startsWith("as_") ||
-    lowerKey.startsWith("as-mv")
-  );
-};
+const isLegacyAnKey = (key: unknown): boolean => /^(an_|an-mv|as_|as-mv)/.test(normalize(key));
 
 const isLegacyAnValue = (value: any): boolean => {
   if (!value || typeof value !== "object") return false;
-  const id = normalize(value.id);
-  const source = normalize(value.source);
-  const sourceName = normalize(value.sourceName);
-  const provider = normalize(value.provider);
-  const displayAs = normalize(value.displayAs);
-  return (
-    isLegacyAnKey(id) ||
-    Boolean(value.anSlug || value.animeSaltSlug) ||
-    source === "an" ||
-    source === "animesalt" ||
-    sourceName.includes("animesalt") ||
-    provider.includes("animesalt") ||
-    displayAs === "an"
-  );
+  return isLegacyAnKey(value.id) || Boolean(value.anSlug) || normalize(value.source) === "an" || normalize(value.displayAs) === "an";
 };
 
 export const isLegacyAnEntry = (keyOrValue: unknown, maybeValue?: any): boolean => {
-  if (maybeValue === undefined) return isLegacyAnValue(keyOrValue) || isLegacyAnKey((keyOrValue as any)?.id);
+  if (maybeValue === undefined) return isLegacyAnValue(keyOrValue);
   return isLegacyAnKey(keyOrValue) || isLegacyAnValue({ ...maybeValue, id: maybeValue?.id || keyOrValue });
 };
 

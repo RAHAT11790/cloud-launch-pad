@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { isInTelegramWebView, openExternalBrowser } from "@/lib/openExternal";
 import { db, ref, onValue } from "@/lib/firebase";
 import { normalizeFunctionEndpointUrl } from "@/lib/edgeFunctionRouter";
-import { fromOpaqueUrlToken, toOpaqueUrlToken } from "@/lib/anPlaybackProxy";
+import { fromOpaqueUrlToken, toOpaqueUrlToken } from "@/lib/opaqueUrlToken";
 import { checkRouteAlive, isRouteKnownDead } from "@/lib/routeHealth";
 import { applyActiveDownloadServer, buildDirectDownloadLink, getEffectiveDownloadMode } from "@/lib/downloadManagerSettings";
 

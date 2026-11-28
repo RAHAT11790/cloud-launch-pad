@@ -8,7 +8,7 @@
 
 import { db, ref, set } from "@/lib/firebase";
 import { firebaseRestUrl } from "@/lib/firebaseRest";
-import { toOpaqueUrlToken, fromOpaqueUrlToken } from "@/lib/anPlaybackProxy";
+import { toOpaqueUrlToken, fromOpaqueUrlToken } from "@/lib/opaqueUrlToken";
 import { resolveServerProxyForUrl } from "@/lib/serverProxy";
 import { hasDirectReadVerdict, hostRefusesDirectRead, orderReadCandidates, rememberDirectRead, trackProxyBase, waitTrackProxyBase } from "@/lib/trackProxy";
 import { buildTrackLabel, isPgsTrack, type MkvCue, type MkvHeader } from "./mkvDemux";
