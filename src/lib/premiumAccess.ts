@@ -2,6 +2,7 @@
 import { db, ref, get, set, update, onValue, runTransaction, registerGuestId } from "@/lib/firebase";
 import { isGuestRecord, readGuestPath, writeGuestPath } from "@/lib/guestPersistence";
 import { getLocalUserId } from "@/lib/unlockAccess";
+import { fastValue } from "@/lib/fastValue";
 
 export interface PremiumStatus {
   active: boolean;
@@ -56,8 +57,8 @@ export const isPremiumActive = (status?: PremiumStatus | null) =>
 export const subscribePremiumSettings = (
   cb: (s: PremiumGlobalSettings) => void,
 ): (() => void) => {
-  const u = onValue(ref(db, "settings/premium"), (snap) => {
-    const raw = snap.val() || {};
+  const u = fastValue("settings/premium", (val) => {
+    const raw = val || {};
     cb({
       ...DEFAULT_PREMIUM_SETTINGS,
       ...raw,

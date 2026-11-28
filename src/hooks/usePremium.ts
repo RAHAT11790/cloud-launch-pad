@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { db, ref, onValue } from "@/lib/firebase";
+import { fastValue } from "@/lib/fastValue";
 import { getLocalUserId } from "@/lib/unlockAccess";
 import {
   DEFAULT_PREMIUM_SETTINGS,
@@ -48,12 +48,12 @@ export function usePremium() {
       setLoaded(true);
       return;
     }
-    const u1 = onValue(ref(db, `users/${uid}/premium`), (snap) => {
-      setStatus((snap.val() as PremiumStatus) || null);
+    const u1 = fastValue(`users/${uid}/premium`, (val) => {
+      setStatus((val as PremiumStatus) || null);
       setLoaded(true);
     });
-    const u2 = onValue(ref(db, `users/${uid}/coinWallet`), (snap) => {
-      const raw = snap.val() || {};
+    const u2 = fastValue(`users/${uid}/coinWallet`, (val) => {
+      const raw = val || {};
       setWallet({
         coins: Math.max(0, Number(raw.coins || 0)),
         adWatchLog: raw.adWatchLog || {},

@@ -4,6 +4,7 @@ import type { AnimeItem } from "@/data/animeData";
 import { mapFirebaseMovieItem, mapFirebaseWebseriesItem } from "@/lib/firebaseAnimeMapper";
 import { firebaseRestGet, firebaseRestShallowKeys } from "@/lib/firebaseRest";
 import { isLegacyAnEntry, stripLegacyAnItems } from "@/lib/legacyAn";
+import { fastValue } from "@/lib/fastValue";
 
 const LS_WS = "rs_cache_webseries_v1";
 const LS_MOV = "rs_cache_movies_v1";
@@ -34,16 +35,6 @@ const writeCache = (key: string, value: unknown) => {
 };
 
 
-const scheduleIdle = (callback: () => void) => {
-  const idle = (window as any).requestIdleCallback;
-  if (typeof idle === "function") {
-    const id = idle(callback, { timeout: 2500 });
-    return () => { try { (window as any).cancelIdleCallback?.(id); } catch {} };
-  }
-  const id = window.setTimeout(callback, 650);
-  return () => window.clearTimeout(id);
-};
-
 const newestFirst = (a: AnimeItem, b: AnimeItem) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
 
 const mergeById = (cached: AnimeItem[], fresh: AnimeItem[]) => {
@@ -66,7 +57,8 @@ const loadBackfillCards = async (
     if (cancelled()) return;
     const reversed = keys.slice(-BACKFILL_CACHE_LIMIT).reverse();
     const refresh = currentIds.size ? reversed.filter((id) => currentIds.has(id)).slice(0, 4) : [];
-    const missing = reversed.filter((id) => !currentIds.has(id));
+    // Legacy AN keys are stripped after download anyway; fetching them cost ~1 min of phone bandwidth per visit.
+    const missing = reversed.filter((id) => !currentIds.has(id) && !isLegacyAnEntry(id, {}));
     const workKeys = Array.from(new Set([...refresh, ...missing]));
     for (let i = 0; i < workKeys.length && !cancelled(); i += BACKFILL_PAGE_SIZE) {
       const chunk = workKeys.slice(i, i + BACKFILL_PAGE_SIZE);
@@ -79,7 +71,7 @@ const loadBackfillCards = async (
       }));
       const mapped = rows.filter(Boolean) as AnimeItem[];
       if (mapped.length && !cancelled()) apply(mapped);
-      await new Promise((resolve) => window.setTimeout(resolve, 650));
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
     }
   } catch {}
 };
@@ -100,9 +92,8 @@ export function useFirebaseData() {
       if (loadedCount >= 3) setLoading(false);
     };
 
-    const catsRef = ref(db, "categories");
-    const unsubCats = onValue(catsRef, (snapshot) => {
-      const data = snapshot.val() || {};
+    const unsubCats = fastValue("categories", (value) => {
+      const data = value || {};
       const cats: string[] = [];
       Object.values(data).forEach((cat: any) => {
         if (cat.name) cats.push(cat.name);
@@ -113,7 +104,8 @@ export function useFirebaseData() {
     });
 
     let cancelled = false;
-    const cancelIdle = scheduleIdle(async () => {
+    // Index first, immediately (no idle wait): it alone paints every card.
+    const run = async () => {
       // 1. Try to load index first (Fast path for all cards)
       try {
         const [idxWs, idxMov] = await Promise.all([
@@ -167,7 +159,9 @@ export function useFirebaseData() {
         }),
         () => cancelled,
       );
-    });
+    };
+    void run();
+    const cancelIdle = () => {};
 
     // Live: card counters/metadata update the moment admin saves.
     const liveApply = (setter: typeof setWebseries, key: string) => (snapshot: any) => {

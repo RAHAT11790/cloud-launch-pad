@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { db, ref, onValue } from "@/lib/firebase";
+import { fastValue } from "@/lib/fastValue";
 import { normalizeGateway, readCachedGateway, writeCachedGateway, type PaymentGatewayConfig } from "@/lib/paymentGateway";
 
 const LEGACY_KEY = "rs_bkash_settings_cache_v1";
@@ -11,12 +11,10 @@ export function usePaymentGateway(): { config: PaymentGatewayConfig; plans: any[
   const [legacy, setLegacy] = useState<any>(() => readLegacy());
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    const gatewayOff = onValue(ref(db, "settings/paymentGateway"), (snapshot) => {
-      const g = snapshot.val();
+    const gatewayOff = fastValue("settings/paymentGateway", (g) => {
       setRaw(g); writeCachedGateway(g); setLoaded(true);
     }, () => setLoaded(true));
-    const legacyOff = onValue(ref(db, "bkashSettings"), (snapshot) => {
-      const b = snapshot.val();
+    const legacyOff = fastValue("bkashSettings", (b) => {
       setLegacy(b);
       try { localStorage.setItem(LEGACY_KEY, JSON.stringify(b)); } catch { /* full */ }
     });

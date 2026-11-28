@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Zap, ChevronRight, X, Crown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { db, ref, onValue, remove } from "@/lib/firebase";
+import { fastValue } from "@/lib/fastValue";
 import type { AnimeItem } from "@/data/animeData";
 import { getAnimeTitleStyle } from "@/lib/animeFonts";
 import { optimizedImageUrl } from "@/lib/imageCache";
@@ -64,9 +65,8 @@ const NewEpisodeReleases = forwardRef<HTMLDivElement, NewEpisodeReleasesProps>((
   const rowRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const relRef = ref(db, "newEpisodeReleases");
-    const unsub = onValue(relRef, (snapshot) => {
-      const data = snapshot.val() || {};
+    const unsub = fastValue("newEpisodeReleases", (value) => {
+      const data = value || {};
       const items: EpisodeRelease[] = [];
       const now = Date.now();
       Object.entries(data).forEach(([id, item]: [string, any]) => {

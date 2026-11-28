@@ -186,13 +186,15 @@ export class PictureCore<P extends Pic = VideoFrame> {
     const now = this.clock.now();
     const half = this.frameUs / 2;
     if (this.primed) {
-      // Newest picture that is due; older due pictures are skipped.
-      let due: P | null = null;
-      while (this.frames.length && this.frames[0].timestamp <= now + half) {
-        if (due) { due.close(); this.stats.dropped += 1; }
-        due = this.frames.shift()!;
+      // A timer that wakes a little late must not cost a picture: an older
+      // picture is skipped only when the one after it is itself already late
+      // (more than half a picture). Otherwise the older one is painted now and
+      // the next follows on the very next wake-up (msToNext returns ~1 ms).
+      while (this.frames.length > 1 && this.frames[1].timestamp <= now - half) {
+        this.frames.shift()!.close();
+        this.stats.dropped += 1;
       }
-      if (due) this.draw(due);
+      if (this.frames.length && this.frames[0].timestamp <= now + half) this.draw(this.frames.shift()!);
     }
     this.adapt(now);
     this.feed();

@@ -46,6 +46,17 @@ describe("picture timing (H.265 software path)", () => {
     expect(t.shown.length).toBeGreaterThan(30);
   });
 
+  it("a timer waking up to one picture late shows every picture (none skipped)", () => {
+    const t = setup();
+    t.core.reset(0);
+    chunks(0, 96).forEach((c) => t.core.push(c));
+    // wake-ups jitter between 16 ms and 60 ms (busy phone), sound keeps going
+    const waits = [16, 60, 16, 45, 16, 58, 30, 16];
+    let ms = 0;
+    for (let i = 0; ms < 3000; i++) { ms += waits[i % waits.length]; t.setNow(ms * 1000); t.step(); }
+    expect(t.core.stats.dropped).toBe(0);
+  });
+
   it("starts from the next keyframe after a seek (no grey half-pictures)", () => {
     const t = setup();
     t.core.reset(5);
