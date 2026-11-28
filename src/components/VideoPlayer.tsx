@@ -5344,7 +5344,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
           {/* Video Error Banner — compact, non-blocking */}
           {videoError && (
             <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[5] pointer-events-none px-3 max-w-[92%]">
-              <div className="player-glass rounded-full px-3 py-1.5 flex items-center gap-2 pointer-events-auto shadow-lg border border-destructive/40 bg-black/75 backdrop-blur">
+              <div className="player-glass rounded-full px-3 py-1.5 flex items-center gap-2 pointer-events-auto border border-destructive/40 bg-black/75">
                 <div className="w-5 h-5 rounded-full bg-destructive/20 flex items-center justify-center shrink-0">
                   <X className="w-3 h-3 text-destructive" />
                 </div>
@@ -5399,7 +5399,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
           {/* Auto Next Episode Overlay */}
           {showNextEpOverlay && onNextEpisode && !videoError && (
             <div className="absolute bottom-20 right-3 z-30 animate-in slide-in-from-right-5 duration-500" onClick={(e) => e.stopPropagation()}>
-              <div className="player-glass rounded-xl p-3 pr-4 flex items-center gap-3 shadow-lg border border-primary/30" style={{ boxShadow: "0 0 20px hsla(176, 65%, 48%, 0.2)" }}>
+              <div className="player-glass rounded-xl p-3 pr-4 flex items-center gap-3 border border-primary/30">
                 <div className="relative w-10 h-10 flex items-center justify-center">
                   {/* Circular countdown */}
                   <svg className="w-10 h-10 -rotate-90" viewBox="0 0 36 36">
@@ -5534,7 +5534,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                     <span className="pd-chip-label">{currentQuality === "Auto" ? (availableQualities.filter(opt => opt.label !== "Auto")[0]?.label || "Server 1") : currentQuality}</span>
                   </button>
                   {showServerPanel && (
-                    <div data-player-panel="true" className="absolute top-10 right-0 player-glass rounded-xl p-2 z-30 min-w-[150px] max-h-[min(70dvh,320px)] overflow-y-auto overscroll-contain touch-pan-y shadow-lg [scrollbar-width:thin]" style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()} onWheel={stopPanelWheelPropagation}>
+                    <div data-player-panel="true" className="absolute top-10 right-0 player-glass rounded-xl p-2 z-30 min-w-[150px] max-h-[min(70dvh,320px)] overflow-y-auto overscroll-contain touch-pan-y [scrollbar-width:thin]" style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()} onWheel={stopPanelWheelPropagation}>
                       <p className="text-[9px] text-muted-foreground mb-1.5 px-2 uppercase tracking-wider font-medium">Server</p>
                       {availableQualities.filter(opt => opt.label !== "Auto").map((opt, idx) => (
                         <button key={opt.label + opt.src} onClick={() => { switchQuality(opt); setShowServerPanel(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-xs ${currentQuality === opt.label || (currentQuality === "Auto" && idx === 0) ? "gradient-primary font-bold text-white" : "hover:bg-foreground/10"}`}>
@@ -6118,7 +6118,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                         title={ep.locked ? (ep.lockKind === "premium" ? "Premium only" : "Log in to watch") : undefined}
                         className={`relative flex-shrink-0 ${ep.combo ? 'min-w-[60px] px-2 text-[11px]' : 'w-12 text-[12px]'} h-11 rounded-lg font-bold transition-[background-color,border-color,color,transform,box-shadow] duration-300 ease-out flex items-center justify-center ${
                           ep.active
-                            ? 'bg-gradient-to-br from-amber-400/30 to-yellow-500/15 border border-amber-400/60 scale-[1.04] text-amber-600 dark:text-amber-300 shadow-[0_0_10px_-2px_rgba(251,191,36,0.5)]'
+                            ? 'bg-gradient-to-br from-amber-400/30 to-yellow-500/15 border border-amber-400/60 scale-[1.04] text-amber-600 dark:text-amber-300'
                             : ep.locked
                               ? 'bg-amber-500/10 text-amber-200/80 border border-amber-400/35 active:scale-95'
                               : 'bg-foreground/[0.06] text-foreground border border-border active:scale-95'
@@ -6530,7 +6530,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                     title={ep.locked ? (ep.lockKind === "premium" ? "Premium only" : "Log in to watch") : undefined}
                     className={`relative aspect-square rounded-lg ${ep.combo ? 'text-[10px] col-span-1 leading-tight' : 'text-sm'} font-bold transition-colors flex items-center justify-center ${
                       ep.active
-                        ? 'bg-gradient-to-br from-amber-400/30 to-yellow-500/20 text-amber-300 border border-amber-400/70 shadow-[0_0_14px_-2px_hsl(45_95%_55%/0.5)]'
+                        ? 'bg-gradient-to-br from-amber-400/30 to-yellow-500/20 text-amber-300 border border-amber-400/70'
                         : ep.locked
                           ? 'bg-amber-500/10 text-amber-200/80 border border-amber-400/35 active:scale-95'
                           : 'bg-white/[0.06] text-white/85 border border-white/10 active:scale-95'
@@ -6971,7 +6971,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                                       <button
                                         key={`tg-${label}`}
                                         onClick={() => applyQuickPick(label)}
-                                        className={`h-9 rounded-[8px] text-[11px] font-semibold border transition-all ${isOn ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-sky-300 shadow-[0_4px_14px_-2px_rgba(56,189,248,0.5)]' : 'bg-white/[0.07] text-white border-white/10'}`}
+                                        className={`h-9 rounded-[8px] text-[11px] font-semibold border transition-all ${isOn ? 'bg-gradient-to-r from-sky-400 to-blue-500 text-white border-sky-300' : 'bg-white/[0.07] text-white border-white/10'}`}
                                       >
                                         {normalizeTelegramQuality(label)}
                                       </button>
@@ -7009,7 +7009,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                                               key={`tgq-${ep.index}-${label}`}
                                               onClick={() => toggleEpQuality(ep, label)}
                                               aria-pressed={on}
-                                              className={`h-7 w-[46px] rounded-[7px] text-[10px] font-bold border transition-all active:scale-95 ${on ? 'bg-sky-400 text-black border-sky-300 shadow-[0_2px_10px_-2px_rgba(56,189,248,0.6)]' : 'bg-white/[0.06] text-white/75 border-white/12'}`}
+                                              className={`h-7 w-[46px] rounded-[7px] text-[10px] font-bold border transition-all active:scale-95 ${on ? 'bg-sky-400 text-black border-sky-300' : 'bg-white/[0.06] text-white/75 border-white/12'}`}
                                             >
                                               {normalizeTelegramQuality(label)}
                                             </button>
@@ -7119,7 +7119,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                                   setSelectedDownloadQuality(label);
                                   setDlSelectedEpisodes(new Set());
                                 }}
-                                className={`h-9 rounded-[8px] text-[11px] font-semibold border transition-all ${!available ? 'bg-white/[0.02] text-white/20 border-white/5 line-through' : lockedQuality ? 'bg-white/[0.03] text-white/25 opacity-50 border-white/5' : isActive ? 'bg-gradient-to-r from-cyan-500 to-emerald-400 text-black border-emerald-300 shadow-[0_4px_14px_-2px_rgba(16,185,129,0.55)]' : 'bg-white/[0.07] text-white border-white/10'}`}
+                                className={`h-9 rounded-[8px] text-[11px] font-semibold border transition-all ${!available ? 'bg-white/[0.02] text-white/20 border-white/5 line-through' : lockedQuality ? 'bg-white/[0.03] text-white/25 opacity-50 border-white/5' : isActive ? 'bg-gradient-to-r from-cyan-500 to-emerald-400 text-black border-emerald-300' : 'bg-white/[0.07] text-white border-white/10'}`}
                                 title={available ? label : `${label} not available`}
                               >
                                 <span className="inline-flex items-center justify-center gap-1">{available && lockedQuality && <Lock className="w-3 h-3" />}{label}</span>
