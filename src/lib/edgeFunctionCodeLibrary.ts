@@ -22,8 +22,6 @@ import shortenArolinksSource from "../../supabase/functions/shorten-arolinks/ind
 // generate-backdrop is removed — backdrop AI now runs on Lovable Cloud
 // via the auto-deployed `lovable-backdrop` edge function.
 
-import anApiSource from "../../supabase/functions/an-api/index.ts?raw";
-import anPlaybackSource from "../../supabase/functions/an-playback/index.ts?raw";
 import verifyAdminPinSource from "../../supabase/functions/verify-admin-pin/index.ts?raw";
 import adShieldSource from "../../supabase/functions/ad-shield/index.ts?raw";
 import adsterraStatsSource from "../../supabase/functions/adsterra-stats/index.ts?raw";
@@ -99,8 +97,6 @@ export const EDGE_FUNCTION_LIBRARY: EdgeFnLibraryEntry[] = [
   entry("share-preview",  "Share Preview",  "🖼️ Share link preview — Telegram/WhatsApp/Facebook show the anime LOGO on a 16:9 card, visitors are redirected to the episode. Paste the URL into EGD Router → share-preview (or hit Default).", sharePreviewSource, [], { isNew: true, badgeText: "SHARE · NEW", badgeTone: "cyan" }),
   entry("video-proxy",    "Video Proxy",    "🎧 AUDIO-TRACK PROXY (Lovable copy) — used ONLY to read audio/subtitle tracks from video servers that refuse direct reads. The Cloudflare build (Cloudflare Manager → Video Proxy v11) is faster; paste either URL into EGD Router → video-proxy.", videoProxySource, [], { isNew: true, badgeText: "AUDIO", badgeTone: "amber" }),
   entry("ad-shield",      "Ad Shield",      "🛡️ ANTI-ADBLOCK GATEWAY — first-party relay for every ad script/asset (/s, /t), unblockable control probe (/probe, /px) and edge-side reachability oracle (/check) that exposes AdGuard DNS / NextDNS / Pi-hole / Brave / AdBlock browsers. The home-page Ad-Blocker Gate uses this to prove a block instead of guessing. Attach the URL here and the whole anti-adblock system switches on.", adShieldSource, [], { isNew: true, badgeText: "AD SHIELD · NEW", badgeTone: "amber" }),
-  entry("an-api",         "AN Fetch API", "AnimeSalt fetch/index API only: anime-only browse/search filter, all seasons/episodes/details extraction, Hindi-first stream/audio extraction, and short-lived link discovery for Firebase/localStorage cache refresh.", anApiSource, [], { badgeText: "AN FETCH", badgeTone: "emerald" }),
-  entry("an-playback",    "AN Playback API", "Playback-only AnimeSalt HLS proxy: playlist/segment CORS, range streaming, and CDN-safe headers. Use for user-panel video playback after links are cached.", anPlaybackSource, [], { badgeText: "AN PLAYBACK", badgeTone: "cyan" }),
   entry("video-download", "Video Download", "Dedicated, retry-hardened download proxy (recommended for downloads).", videoDownloadSource),
   entry("live-tv-proxy",  "Live TV Proxy",  "Dedicated HLS proxy for Live TV channels.", liveTvProxySource),
   entry("telegram-post",  "Telegram Post",  "Posts new episodes to your Telegram channel.", telegramPostSource),

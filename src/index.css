@@ -502,7 +502,9 @@ div[style*="z-index: 2147483647"],
   .pd-chip .pd-chev { width: 14px; height: 14px; opacity: 0.7; margin-left: -3px; }
   .pd-chip-label { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
   /* Server chip only: a soft rounded dark plate, no glow or shadow. */
-  .pd-chip.pd-server { background: hsl(0 0% 0% / 0.38); border: 1px solid hsl(0 0% 100% / 0.12); }
+  .pd-chip.pd-server { background: hsl(0 0% 0% / 0.38); border: 1px solid hsl(0 0% 100% / 0.12); height: calc(var(--pd-hit) - 12px); min-width: 0; padding: 0 8px; margin-block: 6px; font-size: calc(var(--pd-font) - 1.5px); gap: 3px; }
+  .pd-chip.pd-server .pg-glyph { width: calc(var(--pd-ico) - 7px); height: calc(var(--pd-ico) - 7px); }
+  .pd-chip.pd-server .pd-chip-label { max-width: 68px; }
   /* Text-only chips (speed, quality) read as a small outlined tag. */
   .pd-tag > span:only-child {
     padding: 3px 7px;

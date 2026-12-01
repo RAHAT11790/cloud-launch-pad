@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { db, ref, onValue } from "@/lib/firebase";
-import { useAnimeSaltData } from "@/hooks/useAnimeSaltData";
 import { Download, FileText } from "lucide-react";
 import { toast } from "sonner";
 
@@ -34,7 +33,7 @@ const trigger = (filename: string, content: string, mime: string) => {
 
 const AnimeNameExporter = ({ glassCard, btnPrimary, btnSecondary }: Props) => {
   const [rsItems, setRsItems] = useState<Row[]>([]);
-  const { items: saltItems, loading: saltLoading } = useAnimeSaltData();
+  const saltItems: any[] = []; const saltLoading = false;
 
   useEffect(() => {
     const merged = new Map<string, Row>();

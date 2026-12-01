@@ -84,8 +84,6 @@ const SELF_DEPLOYED_FUNCTIONS = new Set([
   "apk-download",
   "link-share-bot",
   "shorten-arolinks",
-  "an-api",
-  "an-playback",
   "verify-admin-pin",
   "abyss",
   "share-preview",
@@ -255,7 +253,6 @@ export async function checkFunctionStatus(
 /** Get built-in description */
 function getBuiltInDescription(fn: string): string {
   const d: Record<string, string> = {
-    "animesalt": "AnimeSalt scraper",
   };
   return d[fn] || fn;
 }

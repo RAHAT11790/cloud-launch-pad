@@ -69,7 +69,7 @@ import { groupTelegramSelections } from "@/lib/telegramQuality";
 import { buildTelegramDownloadUrl, getTelegramBotUrl, TELEGRAM_FREE_QUALITIES, normalizeTelegramQuality, telegramEpisodeRange } from "@/lib/telegramDownload";
 import { useDownloadManagerConfig, recordDownloadEvent, getDownloadManagerConfig } from "@/lib/downloadManagerSettings";
 import { resolveServerProxyForUrl, readCachedProxyServers } from "@/lib/serverProxy";
-import { fromOpaqueUrlToken, toOpaqueUrlToken, wrapAnHlsPlaybackUrl } from "@/lib/anPlaybackProxy";
+import { fromOpaqueUrlToken, toOpaqueUrlToken } from "@/lib/opaqueUrlToken";
 import { networkReachable, waitForNetwork } from "@/lib/netRecovery";
 
 const buildProxyPlaybackUrl = (proxyBase: string, targetUrl: string, apiKey?: string): string => {
@@ -1013,9 +1013,9 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                   const trimmed = line.trim();
                   if (!trimmed) return line;
                   if (trimmed.startsWith("#")) {
-                    return line.replace(/URI="([^"]+)"/gi, (_m, uri) => `URI="${wrapAnHlsPlaybackUrl(uri)}"`);
+                    return line.replace(/URI="([^"]+)"/gi, (_m, uri) => `URI="${uri}"`);
                   }
-                  return /^https?:\/\//i.test(trimmed) ? wrapAnHlsPlaybackUrl(trimmed) : line;
+                  return /^https?:\/\//i.test(trimmed) ? trimmed : line;
                 })
                 .join("\n")
             : decoded;

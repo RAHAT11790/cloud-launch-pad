@@ -90,7 +90,7 @@ const isDirectMediaPlaybackUrl = (url?: string | null) => {
   return /\.(m3u8|mp4|webm|ogg|mov|mkv)(?:[?#].*)?$/.test(normalized);
 };
 
-const buildAnHlsPlaybackUrl = (url: string) => wrapAnHlsPlaybackUrl(url);
+const buildAnHlsPlaybackUrl = (url: string) => url;
 
 const isAnPlayableHlsUrl = (url?: string | null) => {
   const raw = String(url || "").trim();
@@ -559,15 +559,6 @@ import SearchPage from "@/components/SearchPage";
 import NewEpisodeReleases from "@/components/NewEpisodeReleases";
 import LoginPage from "@/components/LoginPage";
 import { useFirebaseData } from "@/hooks/useFirebaseData";
-import { useSelectedAnimeSalt } from "@/hooks/useSelectedAnimeSalt";
-import {
-  resolveAnEpisodePlayback,
-  resolveAnMoviePlayback,
-  resolveAnSeriesSeasons,
-  warmAnSeriesPlaybackCache,
-  isAnimeSaltSentinel,
-  slugFromSentinel,
-} from "@/lib/anLivePlayback";
 import LiveSupportChat from "@/components/LiveSupportChat";
 import LoadingDetailsOverlay from "@/components/LoadingDetailsOverlay";
 import LiveTvPage from "@/components/LiveTvPage";
@@ -601,7 +592,14 @@ import {
   formatLockRemaining,
 } from "@/lib/contentGating";
 import { PlayerPremiumLock } from "@/components/premium/PremiumLockVisuals";
-import { ensureAnPlaybackRouteWatcher, wrapAnHlsPlaybackUrl } from "@/lib/anPlaybackProxy";
+// The retired external source is gone: its links never match and resolve to nothing.
+const NO_RETIRED_ITEMS: AnimeItem[] = [];
+const isAnimeSaltSentinel = (_link?: string): boolean => false;
+const slugFromSentinel = (link?: string) => String(link || "");
+const resolveAnEpisodePlayback = async (_slug: string, _o?: unknown): Promise<any> => null;
+const resolveAnMoviePlayback = async (_slug: string): Promise<any> => null;
+const resolveAnSeriesSeasons = async (_slug: string): Promise<any[]> => [];
+const warmAnSeriesPlaybackCache = async (_slug: string, _s?: unknown) => {};
 
 const warmedImageUrls = new Set<string>();
 const AN_DETAILS_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -894,12 +892,11 @@ const Index = () => {
   const animeRouteId = animeRouteMatch?.params.animeId ? decodeURIComponent(animeRouteMatch.params.animeId) : null;
   const watchRouteAnimeId = watchRouteMatch?.params.animeId ? decodeURIComponent(watchRouteMatch.params.animeId) : null;
   const { webseries, movies, allAnime: firebaseAnime, categories, loading } = useFirebaseData();
-  const { items: animeSaltItems, loading: saltLoading } = useSelectedAnimeSalt();
+  const animeSaltItems = NO_RETIRED_ITEMS; const saltLoading = false;
   const brandingConfig = useBranding();
   const displaySiteName = brandingConfig.siteName || "RS ANIME";
 
   useEffect(() => {
-    ensureAnPlaybackRouteWatcher();
   }, []);
 
   // --- Splash hold ---

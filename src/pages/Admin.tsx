@@ -10,7 +10,6 @@ import AnnouncementsManager from "@/components/admin/AnnouncementsManager";
 import { usePresenceCounts, realAccountKeyCount } from "@/lib/presence";
 import { firebaseRestShallowKeys } from "@/lib/firebaseRest";
 import { ensureAdminDbSession, startAdminDbSession, endAdminDbSession } from "@/lib/adminDbSession";
-import { animeSaltApi } from '@/lib/animeSaltApi';
 import { useBranding } from "@/hooks/useBranding";
 import { Button } from "@/components/ui/button";
 import { paymentRequestGroup, normalizeGateway, plansFor } from "@/lib/paymentGateway";
@@ -69,7 +68,6 @@ const lazySection = (loader: () => Promise<{ default: any }>, label: string) => 
 
 const WeeklyEpisodeManager = lazy(() => import("@/components/admin/WeeklyEpisodeManager"));
 
-const AnManager = lazy(() => import("@/components/admin/AnManager"));
 const DailyTaskManager = lazy(() => import("@/components/admin/DailyTaskManager"));
 const PaymentGatewayManager = lazy(() => import("@/components/admin/PaymentGatewayManager"));
 const PlayerWatermarkManager = lazy(() => import("@/components/admin/PlayerWatermarkManager"));
@@ -78,6 +76,7 @@ const PremiumUsersManager = lazySection(() => import("@/components/admin/Premium
 const EgdManager = lazySection(() => import("@/components/admin/EgdManager"), "Edge Function Manager");
 const CloudflareManager = lazySection(() => import("@/components/admin/CloudflareManager"), "Cloudflare Manager");
 const AdsterraConfig = lazySection(() => import("@/components/admin/AdsterraConfig"), "Adsterra Config");
+const AdOperatorConfig = lazySection(() => import("@/components/admin/AdOperatorConfig"), "AdOperator Config");
 const DownloadAdPlacements = lazySection(() => import("@/components/admin/DownloadAdPlacements"), "Download page ads");
 const TelegramDownloadConfig = lazySection(() => import("@/components/admin/TelegramDownloadConfig"), "Telegram Download");
 const DownloadManagerPanel = lazySection(() => import("@/components/admin/DownloadManagerPanel"), "Download Manager");
@@ -5520,7 +5519,6 @@ ${tgBulkFooter}
  { section: "notifications", icon: <Bell size={16} />, label: "Notifications" },
  { section: "new-releases", icon: <Zap size={16} />, label: "New Releases" },
  { section: "add-content", icon: <PlusCircle size={16} />, label: "Add Content", group: "Quick Actions" },
- { section: "animesalt-manager", icon: <CloudDownload size={16} />, label: "AnimeSalt" },
  { section: "tmdb-fetch", icon: <CloudDownload size={16} />, label: "TMDB Fetch" },
  { section: "redeem-codes", icon: <Shield size={16} />, label: "Redeem Codes" },
  { section: "payment-gateway", icon: <Crown size={16} />, label: "Payment Gateway" },
@@ -8061,18 +8059,6 @@ ${tgBulkFooter}
  />
  )}
 
- {activeSection === "animesalt-manager" && (
-  <Suspense fallback={<AdminSectionLoader label="Loading AN Manager…" />}>
- <AnManager
- glassCard={glassCard}
- inputClass={inputClass}
- btnPrimary={btnPrimary}
- btnSecondary={btnSecondary}
- categoryList={categoryList}
- selectClass={selectClass}
- />
-  </Suspense>
- )}
 
  {/* ==================== ADD CONTENT ==================== */}
  {activeSection === "add-content" && (
@@ -9365,6 +9351,7 @@ ${tgBulkFooter}
  <div className="space-y-5">
    <AdsterraAnalytics />
    <AdsterraConfig glassCard={glassCard} inputClass={inputClass} btnPrimary={btnPrimary} />
+   <AdOperatorConfig inputClass={inputClass} btnPrimary={btnPrimary} />
    <DownloadAdPlacements />
  </div>
  )}

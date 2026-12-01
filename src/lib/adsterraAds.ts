@@ -172,13 +172,69 @@ function noteConfigGap(cfg: AdsterraConfig) {
 }
 
 
+// ---- AdOperator (second network, video player only) -----------------------
+// Saved separately in settings/adoperator so Adsterra boxes stay untouched.
+// It fills whichever Adsterra slot is empty, and when both networks have a
+// Direct Link / Smartlink the player alternates them so both earn.
+export type AdOperatorConfig = { enabled: boolean; popunder: string; smartlink: string };
+let rawAdsterra: any = null;
+let rawAdOperator: any = null;
+let directTurn = 0;
+export function normalizeAdOperator(v: any): AdOperatorConfig {
+  return {
+    enabled: v?.enabled !== false,
+    popunder: typeof v?.popunder === "string" ? v.popunder.trim() : "",
+    smartlink: typeof v?.smartlink === "string" ? v.smartlink.trim() : "",
+  };
+}
+/** Combined player config: Adsterra first, AdOperator fills empty slots. */
+export function mergeAdNetworks(adsterra: any, adoperator: any): AdsterraConfig & { altDirectLink: string } {
+  const a = normalize(adsterra);
+  const o = normalizeAdOperator(adoperator);
+  const oOn = o.enabled;
+  const aOn = a.enabled;
+  const popunder = (aOn && a.popunder.trim()) || (oOn ? o.popunder : "");
+  const aDirect = aOn ? a.directLink.trim() : "";
+  const oDirect = oOn ? o.smartlink : "";
+  return {
+    ...a,
+    enabled: aOn || oOn,
+    popunder,
+    directLink: aDirect || oDirect,
+    altDirectLink: aDirect && oDirect ? oDirect : "",
+  };
+}
+let playerCached: (AdsterraConfig & { altDirectLink: string }) | null = null;
+function rebuild() {
+  cached = normalize(rawAdsterra);
+  playerCached = mergeAdNetworks(rawAdsterra, rawAdOperator);
+  return playerCached;
+}
+/** Video-player-only config (Adsterra + AdOperator). Other pages keep Adsterra only. */
+export async function getPlayerAdConfig() {
+  if (!playerCached) await getAdsterraConfig();
+  return playerCached || mergeAdNetworks(null, null);
+}
+/** Next Direct Link to open; alternates networks when both are set. */
+export function nextDirectLink(cfg: AdsterraConfig & { altDirectLink?: string }): string {
+  const alt = (cfg.altDirectLink || "").trim();
+  const main = (cfg.directLink || "").trim();
+  if (!alt) return main;
+  directTurn += 1;
+  return directTurn % 2 === 0 ? alt : main;
+}
+
 export async function getAdsterraConfig(): Promise<AdsterraConfig> {
   if (cached) return cached;
   if (cachedPromise) return cachedPromise;
   cachedPromise = (async () => {
     try {
-      const snap = await get(ref(db, "settings/adsterra"));
-      cached = normalize(snap.val());
+      const [a, o] = await Promise.all([
+        get(ref(db, "settings/adsterra")).then((s) => s.val()).catch(() => null),
+        get(ref(db, "settings/adoperator")).then((s) => s.val()).catch(() => null),
+      ]);
+      rawAdsterra = a; rawAdOperator = o;
+      rebuild();
     } catch {
       cached = { ...DEFAULT };
     }
@@ -190,11 +246,10 @@ export async function getAdsterraConfig(): Promise<AdsterraConfig> {
 }
 
 export function subscribeAdsterraConfig(cb: (c: AdsterraConfig) => void) {
-  return onValue(ref(db, "settings/adsterra"), (snap) => {
-    cached = normalize(snap.val());
-    noteConfigGap(cached);
-    cb(cached);
-  });
+  const emit = () => { const c = rebuild(); noteConfigGap(c); cb(c); };
+  const u1 = onValue(ref(db, "settings/adsterra"), (snap) => { rawAdsterra = snap.val(); emit(); });
+  const u2 = onValue(ref(db, "settings/adoperator"), (snap) => { rawAdOperator = snap.val(); emit(); });
+  return () => { u1(); u2(); };
 }
 
 export function setAdsterraPremium(p: boolean) {
@@ -611,7 +666,7 @@ async function loadAdsterraSlots(): Promise<boolean> {
   if (!window.__adsterraPlayerScopeActive) return false;
   if (window.__adsterraPremium) return false;
 
-  const cfg = await getAdsterraConfig();
+  const cfg = await getPlayerAdConfig();
   if (!cfg.enabled || !cfg.popunder.trim()) return false;
   if (window.__adsterraPopunderMounted) return false;
   const json = JSON.stringify(cfg);
@@ -709,7 +764,7 @@ export async function releaseAd(): Promise<AdRelease> {
   if (typeof window === "undefined") return "none";
   if (window.__adsterraPremium || inNoAdZone()) return "none";
 
-  const cfg = cached || (await getAdsterraConfig());
+  const cfg = playerCached || (await getPlayerAdConfig());
   if (!cfg.enabled) return "none";
 
   const direct = (cfg.directLink || "").trim();
@@ -731,7 +786,7 @@ export async function releaseAd(): Promise<AdRelease> {
     if (!reserveAdFire()) return "none";
     window.__adsterraCycleCount = cycle;
     const opener = window.__adsterraOpenOriginal || window.open;
-    try { opener?.(direct, "_blank", "noopener,noreferrer"); } catch { return "none"; }
+    try { opener?.(nextDirectLink(cfg) || direct, "_blank", "noopener,noreferrer"); } catch { return "none"; }
     noteRealOpen();
     return "direct";
   }
