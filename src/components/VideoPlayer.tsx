@@ -5302,8 +5302,8 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
           )}
           {!isEmbedPlayback && (
             <PrerollAd
-              eligible={!!src && isPremium === false && !adGateActive && !deviceBlocked && !unlockBlocked}
-              adKey={`${animeId || title || src || ""}|${currentSeasonIdx ?? ""}|${currentEpisodeIdx ?? ""}`}
+              eligible={!!src && !!animeId && !remoteChannels && isPremium === false && !adGateActive && !deviceBlocked && !unlockBlocked}
+              adKey={`${animeId || ""}|${currentSeasonIdx ?? ""}|${currentEpisodeIdx ?? ""}`}
               mainVideo={videoRef.current}
             />
           )}
