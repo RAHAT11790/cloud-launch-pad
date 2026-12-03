@@ -172,58 +172,55 @@ function noteConfigGap(cfg: AdsterraConfig) {
 }
 
 
-// ---- AdOperator (second network, video player only) -----------------------
-// Saved separately in settings/adoperator so Adsterra boxes stay untouched.
-// It fills whichever Adsterra slot is empty, and when both networks have a
-// Direct Link / Smartlink the player alternates them so both earn.
-export type AdOperatorConfig = { enabled: boolean; popunder: string; smartlink: string };
+// ---- Adcash (second network, video player only) ----------------------------
+// Saved separately in settings/adcash so the Adsterra boxes stay untouched.
+// Its pop-under fills the Adsterra pop-under slot when that box is empty; its
+// video ad (VAST tag) plays before the episode in the player (PrerollAd).
+export const DEFAULT_ADCASH_VIDEO_TAG = "https://youradexchange.com/video/select.php?r=12517538";
+export type AdcashConfig = { enabled: boolean; popunder: string; videoTag: string; videoGapMin: number };
 let rawAdsterra: any = null;
-let rawAdOperator: any = null;
-let directTurn = 0;
-export function normalizeAdOperator(v: any): AdOperatorConfig {
+let rawAdcash: any = null;
+/** Pulls the VAST URL out of a pasted snippet (adTagUrl: "...") or a bare link. */
+export function extractVastTagUrl(input: string): string {
+  const t = String(input || "").trim();
+  if (!t) return "";
+  const m = t.match(/adTagUrl\s*:\s*["'`]([^"'`]+)["'`]/i) || t.match(/https?:\/\/[^\s"'`<>]+/i);
+  const url = (m ? (m[1] || m[0]) : "").trim();
+  return /^https:\/\/\S+$/i.test(url) ? url : /^http:\/\/\S+$/i.test(url) ? url.replace(/^http:/i, "https:") : "";
+}
+export function normalizeAdcash(v: any): AdcashConfig {
+  const gap = Number(v?.videoGapMin);
   return {
     enabled: v?.enabled !== false,
     popunder: typeof v?.popunder === "string" ? v.popunder.trim() : "",
-    smartlink: typeof v?.smartlink === "string" ? v.smartlink.trim() : "",
+    // Missing field = the owner's Adcash tag; a saved empty box turns the video ad off.
+    videoTag: typeof v?.videoTag === "string" ? extractVastTagUrl(v.videoTag) : DEFAULT_ADCASH_VIDEO_TAG,
+    videoGapMin: Number.isFinite(gap) && gap >= 0 ? Math.min(gap, 240) : 2,
   };
 }
-/** Combined player config: Adsterra first, AdOperator fills empty slots. */
-export function mergeAdNetworks(adsterra: any, adoperator: any): AdsterraConfig & { altDirectLink: string } {
+/** Combined player config: Adsterra first, Adcash pop-under fills an empty slot. */
+export function mergeAdNetworks(adsterra: any, adcash: any): AdsterraConfig {
   const a = normalize(adsterra);
-  const o = normalizeAdOperator(adoperator);
-  const oOn = o.enabled;
-  const aOn = a.enabled;
-  const popunder = (aOn && a.popunder.trim()) || (oOn ? o.popunder : "");
-  const aDirect = aOn ? a.directLink.trim() : "";
-  const oDirect = oOn ? o.smartlink : "";
+  const c = normalizeAdcash(adcash);
+  const popunder = (a.enabled && a.popunder.trim()) || (c.enabled ? c.popunder : "");
   return {
     ...a,
-    enabled: aOn || oOn,
+    enabled: a.enabled || (c.enabled && !!c.popunder),
     popunder,
-    directLink: aDirect || oDirect,
-    altDirectLink: aDirect && oDirect ? oDirect : "",
+    directLink: a.enabled ? a.directLink.trim() : "",
   };
 }
-let playerCached: (AdsterraConfig & { altDirectLink: string }) | null = null;
+let playerCached: AdsterraConfig | null = null;
 function rebuild() {
   cached = normalize(rawAdsterra);
-  playerCached = mergeAdNetworks(rawAdsterra, rawAdOperator);
+  playerCached = mergeAdNetworks(rawAdsterra, rawAdcash);
   return playerCached;
 }
-/** Video-player-only config (Adsterra + AdOperator). Other pages keep Adsterra only. */
+/** Video-player-only config (Adsterra + Adcash pop-under). Other pages keep Adsterra only. */
 export async function getPlayerAdConfig() {
   if (!playerCached) await getAdsterraConfig();
   return playerCached || mergeAdNetworks(null, null);
 }
-/** Next Direct Link to open; alternates networks when both are set. */
-export function nextDirectLink(cfg: AdsterraConfig & { altDirectLink?: string }): string {
-  const alt = (cfg.altDirectLink || "").trim();
-  const main = (cfg.directLink || "").trim();
-  if (!alt) return main;
-  directTurn += 1;
-  return directTurn % 2 === 0 ? alt : main;
-}
-
 export async function getAdsterraConfig(): Promise<AdsterraConfig> {
   if (cached) return cached;
   if (cachedPromise) return cachedPromise;
@@ -231,9 +228,9 @@ export async function getAdsterraConfig(): Promise<AdsterraConfig> {
     try {
       const [a, o] = await Promise.all([
         get(ref(db, "settings/adsterra")).then((s) => s.val()).catch(() => null),
-        get(ref(db, "settings/adoperator")).then((s) => s.val()).catch(() => null),
+        get(ref(db, "settings/adcash")).then((s) => s.val()).catch(() => null),
       ]);
-      rawAdsterra = a; rawAdOperator = o;
+      rawAdsterra = a; rawAdcash = o;
       rebuild();
     } catch {
       cached = { ...DEFAULT };
@@ -248,7 +245,7 @@ export async function getAdsterraConfig(): Promise<AdsterraConfig> {
 export function subscribeAdsterraConfig(cb: (c: AdsterraConfig) => void) {
   const emit = () => { const c = rebuild(); noteConfigGap(c); cb(c); };
   const u1 = onValue(ref(db, "settings/adsterra"), (snap) => { rawAdsterra = snap.val(); emit(); });
-  const u2 = onValue(ref(db, "settings/adoperator"), (snap) => { rawAdOperator = snap.val(); emit(); });
+  const u2 = onValue(ref(db, "settings/adcash"), (snap) => { rawAdcash = snap.val(); emit(); });
   return () => { u1(); u2(); };
 }
 
@@ -504,12 +501,15 @@ function injectSnippet(snippet: string, container: HTMLElement) {
   });
 
   // Recreate real script elements so the browser actually executes them.
+  // An inline script waits for the external scripts above it (e.g. Adcash's
+  // aclib.js before aclib.runPop), the same order a normal page would run.
+  let externalsAbove: Promise<void>[] = [];
   scripts.forEach((old) => {
     const s = document.createElement("script");
     Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
     if (old.textContent) s.textContent = old.textContent;
     if (s.src) s.async = true;
-    pending.push(new Promise<void>((resolve) => {
+    const done = new Promise<void>((resolve) => {
       let settled = false;
       const finish = () => {
         if (settled) return;
@@ -520,11 +520,16 @@ function injectSnippet(snippet: string, container: HTMLElement) {
         s.addEventListener("load", () => { window.__adsterraScriptOk = true; finish(); }, { once: true });
         s.addEventListener("error", () => { window.__adsterraScriptOk = false; finish(); }, { once: true });
         window.setTimeout(finish, 8000);
-      } else {
+        container.appendChild(s);
+      } else if (!externalsAbove.length) {
+        container.appendChild(s);
         queueMicrotask(finish);
+      } else {
+        Promise.all(externalsAbove).then(() => { container.appendChild(s); finish(); });
       }
-    }));
-    container.appendChild(s);
+    });
+    if (s.src) externalsAbove = [...externalsAbove, done];
+    pending.push(done);
   });
 
   return pending;
@@ -786,7 +791,7 @@ export async function releaseAd(): Promise<AdRelease> {
     if (!reserveAdFire()) return "none";
     window.__adsterraCycleCount = cycle;
     const opener = window.__adsterraOpenOriginal || window.open;
-    try { opener?.(nextDirectLink(cfg) || direct, "_blank", "noopener,noreferrer"); } catch { return "none"; }
+    try { opener?.(direct, "_blank", "noopener,noreferrer"); } catch { return "none"; }
     noteRealOpen();
     return "direct";
   }

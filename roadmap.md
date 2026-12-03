@@ -1,5 +1,14 @@
 # Roadmap
 
+## Adcash video ad + popunder, Telegram link tags (2026-12-03)
+- [x] AdOperator box replaced by "Adcash Ads" (video player only): video ad link (owner's tag pre-set), minimum gap, empty popunder box.
+- [x] YouTube-style pre-roll before each episode for free viewers (Ad timer, Skip after VAST time, Visit advertiser, mute); Premium never sees it.
+- [x] Real tag is requested by the player on a 390px phone test; from the test server it answers with no ad (empty), episode plays normally.
+- [x] Ad screen exercised with a filled answer: episode held at 0:00, ad plays, Skip appears after 5 s, episode resumes after Skip.
+- [x] Telegram Post buttons and bulk-post site link now carry utm_source=telegram&utm_medium=social.
+- [ ] Real Adcash ad delivery — Adcash decides fill per visitor/country; check Adcash reports after publish.
+- [ ] Adcash popunder — owner will paste the script.
+
 ## Player controls redesign v2 (2026-11-28)
 - [x] Bare white line icons straight on the video (no tiles, glow or shadow), even dim + edge scrim, moderate portrait/landscape sizes.
 - [x] Round compact Add/Share/Download/Library under the player; embedded-server bar, unlock and menu close use the same icons.

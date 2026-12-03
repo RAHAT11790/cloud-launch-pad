@@ -1,4 +1,5 @@
 import { LinkSectionTabs, DirectLinkField, type LinkSection } from "@/components/admin/LinkSourceSwitch";
+import { tagTelegramLinkLive } from "@/lib/telegramUtm";
 import { isGuestRecord, isLegacyGuestCleanupCandidate, guestCleanupBatches } from "@/lib/guestPersistence";
 import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue, useTransition, startTransition, forwardRef, memo, lazy, Suspense } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
@@ -76,7 +77,7 @@ const PremiumUsersManager = lazySection(() => import("@/components/admin/Premium
 const EgdManager = lazySection(() => import("@/components/admin/EgdManager"), "Edge Function Manager");
 const CloudflareManager = lazySection(() => import("@/components/admin/CloudflareManager"), "Cloudflare Manager");
 const AdsterraConfig = lazySection(() => import("@/components/admin/AdsterraConfig"), "Adsterra Config");
-const AdOperatorConfig = lazySection(() => import("@/components/admin/AdOperatorConfig"), "AdOperator Config");
+const AdcashConfig = lazySection(() => import("@/components/admin/AdcashConfig"), "Adcash Config");
 const DownloadAdPlacements = lazySection(() => import("@/components/admin/DownloadAdPlacements"), "Download page ads");
 const TelegramDownloadConfig = lazySection(() => import("@/components/admin/TelegramDownloadConfig"), "Telegram Download");
 const DownloadManagerPanel = lazySection(() => import("@/components/admin/DownloadManagerPanel"), "Download Manager");
@@ -5077,11 +5078,11 @@ type MoviePartEditor = { partNumber: number; title?: string; link: string; link4
  // Build inline keyboard buttons array
  const inlineButtons: { text: string; url: string }[] = [];
  if (tgButtonLink) {
- inlineButtons.push({ text: normalizeTelegramButtonText(tgDefaultButtonName), url: tgButtonLink });
+ inlineButtons.push({ text: normalizeTelegramButtonText(tgDefaultButtonName), url: tagTelegramLinkLive(tgButtonLink) });
  }
  tgButtons.forEach(btn => {
  if (btn.name.trim() && btn.url.trim()) {
- inlineButtons.push({ text: normalizeTelegramButtonText(btn.name.trim()), url: btn.url.trim() });
+ inlineButtons.push({ text: normalizeTelegramButtonText(btn.name.trim()), url: tagTelegramLinkLive(btn.url.trim()) });
  }
  });
 
@@ -5209,7 +5210,7 @@ ${boxes}
 
 ━━━━━━━━━━━━━━━━━━━
 ${tgBulkFooter}
-🌐 <a href="${liveSiteOrigin()}"><b>${liveSiteOrigin().replace(/^https?:\/\//, "")}</b></a>`;
+🌐 <a href="${tagTelegramLinkLive(liveSiteOrigin() + "/")}"><b>${liveSiteOrigin().replace(/^https?:\/\//, "")}</b></a>`;
 
  const channelIds = tgChannelId.split(/[,\n]+/).map(id => id.trim()).filter(Boolean);
  if (channelIds.length === 0) { toast.error("Enter at least one channel ID"); return; }
@@ -9351,7 +9352,7 @@ ${tgBulkFooter}
  <div className="space-y-5">
    <AdsterraAnalytics />
    <AdsterraConfig glassCard={glassCard} inputClass={inputClass} btnPrimary={btnPrimary} />
-   <AdOperatorConfig inputClass={inputClass} btnPrimary={btnPrimary} />
+   <AdcashConfig inputClass={inputClass} btnPrimary={btnPrimary} />
    <DownloadAdPlacements />
  </div>
  )}

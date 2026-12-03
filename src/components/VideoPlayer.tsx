@@ -19,6 +19,7 @@ import { decodeSubtitleBytes, parseSubtitleFile, uniqueLines } from "@/lib/subti
 import { EmbeddedSubtitleLayer, SUBTITLE_FONTS } from "@/components/player/EmbeddedSubtitleLayer";
 import { EmbeddedTracksPanel } from "@/components/player/EmbeddedTracksPanel";
 import AdsterraAdManager from "@/components/AdsterraAdManager";
+import PrerollAd from "@/components/player/PrerollAd";
 import { PlayerGlyph } from "@/components/player/PlayerGlyph";
 import { Play, Pause, Volume2, VolumeX, Settings, X, Lock, Unlock, ArrowLeft, ChevronRight, ChevronDown, FastForward, Crop, Check, ExternalLink, Loader2, Download, Server, Subtitles, Languages, Star, Tv, Share2, RefreshCw, Send, ChevronUp, Plus, Minus } from "lucide-react";
 import type { AnimeItem, Season } from "@/data/animeData";
@@ -5302,6 +5303,13 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
             />
           )}
           <AdsterraAdManager isPremium={isPremium} videoEl={videoRef.current} />
+          {!isEmbedPlayback && (
+            <PrerollAd
+              eligible={isPremium === false && !adGateActive && !deviceBlocked && !unlockBlocked}
+              adKey={`${animeId || title || src || ""}|${currentSeasonIdx ?? ""}|${currentEpisodeIdx ?? ""}`}
+              mainVideo={videoRef.current}
+            />
+          )}
 
           {!isEmbedPlayback && loadingBackdrop && (
             <div className={`player-load-backdrop ${anime ? "" : "is-contain"} ${frameReady ? "is-gone" : ""}`} aria-hidden="true">
