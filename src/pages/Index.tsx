@@ -11,12 +11,6 @@ import SplashLoader from "@/components/SplashLoader";
 import { Lock, ExternalLink, Loader2 } from "lucide-react";
 import { TELEGRAM_CHANNEL_URL } from "@/lib/siteConfig";
 import { liveSiteOrigin } from "@/lib/siteDomain";
-type AnNativeResolvedData = {
-  streams: { url: string; label: string; height: number; resolution: string; bandwidth: number; codecs?: string }[];
-  audio: { language: string; name: string; uri: string }[];
-  preferredQualityIdx?: number;
-  defaultAudioIdx?: number;
-};
 
 // Share links go through the EGD Router `share-preview` row (when enabled) so
 // Telegram/WhatsApp show the anime logo card; otherwise the plain watch link.
@@ -58,19 +52,10 @@ const parseWatchRouteIndices = (search: string) => {
   };
 };
 
-const isAnimeSaltRouteItem = (anime?: AnimeItem | null) => !!anime && (
-  anime.source === "animesalt"
-  || String(anime.id || "").startsWith("as_")
-  || String(anime.id || "").startsWith("an_")
-  || String(anime.id || "").startsWith("an_mv_")
-  || !!anime.anSlug
-  || !!anime.animeSaltSlug
-);
-
-const AN_AUDIO_LANGUAGE_PREF_KEY = "rs_an_audio_language_pref";
+const AUDIO_LANGUAGE_PREF_KEY = "rs_audio_language_pref";
 // The pick lasts for this visit only, so every fresh open starts on Hindi again.
-const getSavedAnAudioLanguagePref = () => {
-  try { return sessionStorage.getItem(AN_AUDIO_LANGUAGE_PREF_KEY) || ""; } catch { return ""; }
+const getSavedAudioLanguagePref = () => {
+  try { return sessionStorage.getItem(AUDIO_LANGUAGE_PREF_KEY) || ""; } catch { return ""; }
 };
 
 const isInvalidPlaybackUrl = (url?: string | null) => {
@@ -78,132 +63,6 @@ const isInvalidPlaybackUrl = (url?: string | null) => {
   if (!normalized) return true;
   if (/\.key$/i.test(normalized) || /(?:^|[?&])key=/i.test(String(url || ""))) return true;
   return /\.(avif|gif|jpe?g|png|svg|webp|bmp)$/i.test(normalized);
-};
-
-const isDirectMediaPlaybackUrl = (url?: string | null) => {
-  const normalized = String(url || "").trim().toLowerCase();
-  // AnimeSalt native playback builds a synthetic HLS master as a data: URL.
-  // This is still direct media for hls.js; treating it as non-media forces the
-  // broken iframe path and makes AN appear fully blocked.
-  if (normalized.startsWith("data:application/vnd.apple.mpegurl")) return true;
-  if (normalized.includes("/hls/")) return true;
-  return /\.(m3u8|mp4|webm|ogg|mov|mkv)(?:[?#].*)?$/.test(normalized);
-};
-
-const buildAnHlsPlaybackUrl = (url: string) => url;
-
-const isAnPlayableHlsUrl = (url?: string | null) => {
-  const raw = String(url || "").trim();
-  if (!raw) return false;
-  const lower = raw.toLowerCase();
-  if (/\.key(?:[?#]|$)/i.test(lower) || /(?:^|[?&])key=/.test(lower) || /\b(encryption|license)\b/.test(lower)) return false;
-  if (/\.(?:ts|m4s|mp4|js|css|json|jpe?g|png|webp|gif|svg|ico)(?:[?#]|$)/i.test(lower)) return false;
-  return lower.startsWith("data:application/vnd.apple.mpegurl")
-    || /\/hls\//i.test(lower)
-    || /\.m3u8(?:[?#].*)?$/i.test(lower)
-    || /\/hls\/[^?#]+\.m3u8(?:[?#].*)?$/i.test(lower);
-};
-
-const getAnAudioUrlFromTrack = (track: any) => {
-  const link = String(track?.link || "").trim();
-  return String(track?.rawAudioUrl || track?.audioUrl || track?.uri || track?.url || (link.startsWith("data:") ? "" : link) || "").trim();
-};
-
-const buildAnAudioHlsPlaybackUrl = (url: string) => {
-  return buildAnHlsPlaybackUrl(url);
-};
-
-// AN default audio policy: Hindi ALWAYS wins when present (overrides Japanese
-// or any other language marked default upstream). Falls back to the first
-// available track only when no Hindi track exists.
-const isHindiAnTrack = (t: any) =>
-  /hindi|हिन्दी|हिंदी|\bhin\b/i.test(`${t?.language || ""} ${t?.name || ""} ${t?.label || ""}`);
-const pickAnDefaultAudioIdx = (audio: Array<{ language?: string; name?: string; uri?: string; isDefault?: boolean }>) => {
-  const hindi = audio.findIndex(isHindiAnTrack);
-  if (hindi >= 0) return hindi;
-  const explicit = audio.findIndex((t) => t?.isDefault === true);
-  if (explicit >= 0) return explicit;
-  return 0;
-};
-
-const pickAnPreferredQualityIdx = (streams: Array<{ height?: number }>) => {
-  const preferred = streams.findIndex((x) => Number(x?.height) === 1080);
-  const fallback = streams.findIndex((x) => Number(x?.height) >= 720);
-  return preferred >= 0 ? preferred : (fallback >= 0 ? fallback : 0);
-};
-
-const buildAnSyntheticMaster = (
-  stream: { url: string; bandwidth?: number; resolution?: string; height?: number; codecs?: string },
-  audio: Array<{ language?: string; name?: string; uri?: string }>,
-  defaultAudioIdx?: number,
-) => {
-  const resolvedDefault = typeof defaultAudioIdx === "number" ? defaultAudioIdx : pickAnDefaultAudioIdx(audio);
-  if (!audio.length || String(stream?.url || "").trim().startsWith("data:application/vnd.apple.mpegurl")) {
-    return buildAnHlsPlaybackUrl(stream.url);
-  }
-  const lines = ["#EXTM3U", "#EXT-X-VERSION:6"];
-  audio.forEach((track, index) => {
-    const rawName = String(track?.name || track?.language || `Audio ${index + 1}`).replace(/"/g, "").trim();
-    const rawLanguage = String(track?.language || rawName || `aud${index + 1}`).trim().toLowerCase();
-    const uri = String(track?.uri || "").trim();
-    if (!uri) return;
-    lines.push(
-      `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="${rawName}",LANGUAGE="${rawLanguage || `aud${index + 1}`}",DEFAULT=${index === resolvedDefault ? "YES" : "NO"},AUTOSELECT=YES,URI="${buildAnAudioHlsPlaybackUrl(uri)}"`,
-    );
-  });
-  const audioRef = audio.some((track) => String(track?.uri || "").trim()) ? ',AUDIO="aud"' : "";
-  lines.push(
-    `#EXT-X-STREAM-INF:BANDWIDTH=${stream.bandwidth || Math.max((stream.height || 720) * 5000, 2560000)},RESOLUTION=${stream.resolution || `${Math.round(((stream.height || 720) * 16) / 9)}x${stream.height || 720}`}${audioRef}`,
-  );
-  lines.push(buildAnHlsPlaybackUrl(stream.url));
-  return `data:application/vnd.apple.mpegurl;base64,${btoa(unescape(encodeURIComponent(lines.join("\n"))))}`;
-};
-
-const normalizeAnAudioTracks = (
-  audio: Array<{ language?: string; name?: string; uri?: string; isDefault?: boolean }> | undefined,
-  streams: Array<{ label?: string; url?: string; height?: number }> | undefined,
-) => {
-  if (!Array.isArray(audio) || audio.length === 0) return undefined;
-
-  const qualityMap = new Map<string, string>();
-  (streams || []).forEach((stream) => {
-    const label = String(stream?.label || "").trim().toLowerCase();
-    const url = String(stream?.url || "").trim();
-    if (!label || !isAnPlayableHlsUrl(url)) return;
-    qualityMap.set(label, url);
-  });
-
-  const seen = new Set<string>();
-  const list = audio
-    .map((track, trackIndex) => {
-      const rawLabel = String(track?.name || track?.language || "Audio").trim();
-      const rawLang = String(track?.language || rawLabel).trim();
-      const normalized = normalizeLanguageName(rawLang) || normalizeLanguageName(rawLabel) || rawLabel;
-      const key = normalized.toLowerCase();
-      if (seen.has(key)) return null;
-      const uri = String(track?.uri || "").trim();
-      if (!isAnPlayableHlsUrl(uri)) return null;
-      seen.add(key);
-      return {
-        language: normalized,
-        label: normalized,
-        // This is the raw audio HLS URL shown/saved in Admin. Runtime playback
-        // uses buildAnSyntheticMaster() on the selected video quality so video
-        // and audio are mounted together as one HLS master.
-        link: buildAnAudioHlsPlaybackUrl(uri),
-        audioUrl: buildAnAudioHlsPlaybackUrl(uri),
-        rawAudioUrl: uri,
-        isDefault: track?.isDefault === true,
-      };
-    })
-    .filter(Boolean) as { language: string; label: string; link: string; audioUrl?: string; rawAudioUrl?: string; isDefault?: boolean }[];
-  if (list.length) {
-    // Always force Hindi as the default when present.
-    const hindi = list.findIndex((t) => /hindi|हिन्दी|हिंदी|\bhin\b/i.test(`${t.language} ${t.label}`));
-    const targetIdx = hindi >= 0 ? hindi : Math.max(0, list.findIndex((t) => t.isDefault));
-    list.forEach((t, i) => { t.isDefault = i === targetIdx; });
-  }
-  return list;
 };
 
 // Helper: get best available src from episode (fallback if default link is empty)
@@ -236,7 +95,7 @@ const routeItemLoadCache = new Map<string, Promise<AnimeItem | null>>();
 
 const loadFirebaseAnimeItemByRouteId = async (routeId: string): Promise<AnimeItem | null> => {
   const id = String(routeId || "").trim();
-  if (!id || id.startsWith("as_") || id.startsWith("an_") || id.startsWith("an_mv_")) return null;
+  if (!id || isLegacyAnEntry(id, {})) return null;
   const cached = routeItemLoadCache.get(id);
   if (cached) return cached;
 
@@ -259,27 +118,6 @@ const loadFirebaseAnimeItemByRouteId = async (routeId: string): Promise<AnimeIte
   return request;
 };
 
-// Convert an AN movie row into the same shape buildAnimeSaltEpisodePlaybackFromFirebase
-// expects, so we get a synthetic HLS master that mounts video + Hindi audio together.
-const movieToAnEpisode = (anime: AnimeItem): Episode => ({
-  episodeNumber: 1,
-  title: anime.title || "Movie",
-  link: anime.movieLink || "",
-  link480: anime.movieLink480 || undefined,
-  link720: anime.movieLink720 || undefined,
-  link1080: anime.movieLink1080 || anime.movieLink || undefined,
-  link4k: anime.movieLink4k || undefined,
-  audioTracks: anime.audioTracks as any,
-});
-
-const isAnMovie = (anime: AnimeItem) =>
-  anime?.type === "movie" && (anime?.source === "animesalt" || anime?.sourceName === "AnimeSalt" || !!anime?.anSlug || !!anime?.animeSaltSlug);
-
-const buildAnMoviePlayback = (anime: AnimeItem) => {
-  if (!isAnMovie(anime)) return null;
-  return buildAnimeSaltEpisodePlaybackFromFirebase(movieToAnEpisode(anime));
-};
-
 const hasStoredFirebasePlayback = (anime: AnimeItem): boolean => {
   if (getMovieSrc(anime)) return true;
   if (hasMovieParts(anime) && anime.parts?.some((part) => !!getMoviePartSrc(part))) return true;
@@ -291,13 +129,7 @@ const fullFirebaseItemLoadCache = new Map<string, Promise<AnimeItem | null>>();
 
 const loadFullFirebaseAnimeItem = async (anime: AnimeItem, opts: { forceFresh?: boolean } = {}): Promise<AnimeItem | null> => {
   const collection = anime.type === "movie" ? "movies" : "webseries";
-  const candidates = Array.from(new Set([
-    anime.id,
-    anime.type === "movie" && anime.anSlug ? `an_mv_${sanitizeFirebaseKey(anime.anSlug)}` : "",
-    anime.type === "movie" && anime.animeSaltSlug ? `an_mv_${sanitizeFirebaseKey(anime.animeSaltSlug)}` : "",
-    anime.type === "webseries" && anime.anSlug ? `an_${sanitizeFirebaseKey(anime.anSlug)}` : "",
-    anime.type === "webseries" && anime.animeSaltSlug ? `an_${sanitizeFirebaseKey(anime.animeSaltSlug)}` : "",
-  ].filter(Boolean)));
+  const candidates = [anime.id].filter(Boolean);
   const cacheId = candidates[0] || anime.id;
   const cached = opts.forceFresh ? null : readFullFirebaseItemCache(anime.type, cacheId);
   if (cached) return { ...anime, ...cached, id: cached.id || anime.id };
@@ -326,27 +158,6 @@ const loadFullFirebaseAnimeItem = async (anime: AnimeItem, opts: { forceFresh?: 
   return request;
 };
 
-const loadAnimeSaltPremiumMeta = async (anime: AnimeItem): Promise<Partial<AnimeItem> | null> => {
-  const slug = anime.anSlug || anime.animeSaltSlug || anime.slug || String(anime.id || "").replace(/^an_mv_|^an_|^as_mv_|^as_/, "");
-  if (!slug) return null;
-  try {
-    const snap = await get(ref(db, `animesaltSelected/${slug}`));
-    const row = snap.val();
-    if (!row) return null;
-    return {
-      premium: !!row.premium,
-      premiumEpisodes: row.premiumEpisodes || {},
-      dubType: row.dubType || anime.dubType,
-      // Timed Episode Lock must travel with the premium meta, otherwise a free
-      // user could start an AN episode that admin locked for N days.
-      episodeLocks: row.episodeLocks || buildEpisodeLockIndex(row),
-      lockUntil: Number(row.lockUntil || 0) || undefined,
-    } as Partial<AnimeItem>;
-  } catch {
-    return null;
-  }
-};
-
 const loadFullFirebaseAnimeItemWithTimeout = async (anime: AnimeItem, timeoutMs = 1400, opts: { forceFresh?: boolean } = {}): Promise<AnimeItem | null> => {
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
@@ -362,14 +173,6 @@ const loadFullFirebaseAnimeItemWithTimeout = async (anime: AnimeItem, timeoutMs 
 };
 
 const getMovieQualityOptions = (anime: AnimeItem): { label: string; src: string }[] => {
-  // AN movies must wrap their video-only HLS variants together with the Hindi
-  // audio track via a synthetic master. Raw HLS variant URLs play silent video.
-  if (isAnMovie(anime) && (anime.audioTracks?.length || 0) > 0) {
-    const built = buildAnMoviePlayback(anime);
-    if (built?.qualityOptions?.length) {
-      return built.qualityOptions.map((q) => ({ label: q.label, src: q.src }));
-    }
-  }
   const qualityOptions: { label: string; src: string }[] = [];
   if (!isInvalidPlaybackUrl(anime.movieLink480)) qualityOptions.push({ label: "480p", src: anime.movieLink480! });
   if (!isInvalidPlaybackUrl(anime.movieLink720)) qualityOptions.push({ label: "720p", src: anime.movieLink720! });
@@ -385,65 +188,6 @@ const getEpisodeQualityOptions = (ep: Episode): { label: string; src: string }[]
   if (!isInvalidPlaybackUrl(ep.link1080)) qualityOptions.push({ label: "1080p", src: ep.link1080! });
   if (!isInvalidPlaybackUrl(ep.link4k)) qualityOptions.push({ label: "4K", src: ep.link4k! });
   return qualityOptions;
-};
-
-const buildAnimeSaltEpisodePlaybackFromFirebase = (ep?: Episode | null) => {
-  if (!ep) return null;
-  const metaByUrl = new Map<string, any>();
-  const metaList = Array.isArray((ep as any).anStreamMeta) ? (ep as any).anStreamMeta : [];
-  metaList.forEach((stream: any) => {
-    const url = String(stream?.url || "").trim();
-    if (url) metaByUrl.set(url, stream);
-  });
-  const pushStream = (list: any[], label: string, url?: string | null, height?: number) => {
-    const clean = String(url || "").trim();
-    if (!isAnPlayableHlsUrl(clean)) return;
-    if (list.some((item) => item.url === clean)) return;
-    const meta = metaByUrl.get(clean) || {};
-    list.push({ label: meta.label || label, url: clean, height: Number(meta.height || height || 0) || height, resolution: meta.resolution, bandwidth: meta.bandwidth, codecs: meta.codecs });
-  };
-
-  const streams: any[] = [];
-  pushStream(streams, "480p", ep.link480, 480);
-  pushStream(streams, "720p", ep.link720, 720);
-  pushStream(streams, "1080p", ep.link1080 || ep.link, 1080);
-  pushStream(streams, "4K", ep.link4k, 2160);
-  pushStream(streams, "Auto", ep.link, Number(String(ep.link || "").match(/(480|720|1080|2160)/)?.[1]) || undefined);
-  if (streams.length === 0) return null;
-
-  const audio = (Array.isArray((ep as any).audioTracks) ? (ep as any).audioTracks : [])
-    .map((track: any, index: number) => {
-      const uri = getAnAudioUrlFromTrack(track);
-      if (!isAnPlayableHlsUrl(uri)) return null;
-      const label = String(track?.label || track?.language || `Audio ${index + 1}`).trim();
-      return {
-        language: String(track?.language || label).trim(),
-        name: label,
-        uri,
-        isDefault: track?.isDefault === true,
-      };
-    })
-    .filter(Boolean) as Array<{ language?: string; name?: string; uri?: string }>;
-
-  const defaultAudioIdx = pickAnDefaultAudioIdx(audio);
-  const qualityOptions = streams.map((stream) => ({
-    label: stream.label,
-    height: stream.height,
-    src: buildAnSyntheticMaster(stream, audio, defaultAudioIdx),
-  }));
-  // Start AN on 720p when available. 1080p remains selectable, but opening on
-  // 720p fills buffer much faster on preview/mobile networks and avoids stalls.
-  const preferred = qualityOptions.find((option) => Number(option.height) === 720)
-    || qualityOptions.find((option) => Number(option.height) === 1080)
-    || qualityOptions[0];
-  const normalizedAudio = normalizeAnAudioTracks(audio, streams) || (ep as any).audioTracks;
-  const defaultAudio = (normalizedAudio || []).find(isHindiAnTrack) || (normalizedAudio || []).find((track: any) => track?.isDefault) || normalizedAudio?.[0];
-  return {
-    src: preferred?.src || buildAnHlsPlaybackUrl(streams[0].url),
-    qualityOptions,
-    audioTracks: normalizedAudio,
-    preferredLanguage: defaultAudio?.label || defaultAudio?.language,
-  };
 };
 
 const splitLanguageTokens = (value: string | undefined | null) =>
@@ -525,7 +269,7 @@ const resolvePlayableLanguage = (anime: AnimeItem, preferred?: string | null) =>
     if (hindi) return hindi.label;
     const firstPlayable = normalizedEntries.find((entry) => hasPlayableEpisodes(entry.seasons));
     if (firstPlayable) return firstPlayable.label;
-    // No episode carries a resolvable src yet (AN sentinels, pending links…).
+    // No episode carries a resolvable src yet (pending links…).
     // Still prefer a language that actually has episodes over the stored base.
     const firstWithEpisodes = normalizedEntries.find((entry) => entry.seasons?.some((s) => (s?.episodes?.length || 0) > 0));
     if (firstWithEpisodes) return firstWithEpisodes.label;
@@ -592,18 +336,9 @@ import {
   formatLockRemaining,
 } from "@/lib/contentGating";
 import { PlayerPremiumLock } from "@/components/premium/PremiumLockVisuals";
-// The retired external source is gone: its links never match and resolve to nothing.
-const NO_RETIRED_ITEMS: AnimeItem[] = [];
-const isAnimeSaltSentinel = (_link?: string): boolean => false;
-const slugFromSentinel = (link?: string) => String(link || "");
-const resolveAnEpisodePlayback = async (_slug: string, _o?: unknown): Promise<any> => null;
-const resolveAnMoviePlayback = async (_slug: string): Promise<any> => null;
-const resolveAnSeriesSeasons = async (_slug: string): Promise<any[]> => [];
-const warmAnSeriesPlaybackCache = async (_slug: string, _s?: unknown) => {};
 
 const warmedImageUrls = new Set<string>();
-const AN_DETAILS_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
-const DETAILS_LOADING_TOAST_ID = "rs-an-details-loading-toast";
+const DETAILS_LOADING_TOAST_ID = "rs-details-loading-toast";
 const FIREBASE_FULL_ITEM_CACHE_TTL = 15000;
 
 const sanitizeFirebaseKey = (value: string) => String(value || "").replace(/[.#$/\[\]]/g, "_").slice(0, 180);
@@ -650,15 +385,10 @@ const mergeAnimeCards = (...groups: AnimeItem[][]) => {
     cast: incoming.cast?.length ? incoming.cast : base.cast,
     tmdbId: incoming.tmdbId || base.tmdbId,
   });
-  const keyFor = (item: AnimeItem) => {
-    const slug = String(item.anSlug || item.animeSaltSlug || item.slug || "").trim().toLowerCase();
-    if (slug && (item.source === "animesalt" || item.sourceName === "AnimeSalt")) return `${item.type}:an:${slug}`;
-    return `${item.type}:id:${item.id}`;
-  };
+  const keyFor = (item: AnimeItem) => `${item.type}:id:${item.id}`;
   const score = (item: AnimeItem) =>
     (item.seasons?.length ? 100 : 0)
     + (item.movieLink ? 100 : 0)
-    + (item.id.startsWith("an_") || item.id.startsWith("an_mv_") ? 20 : 0)
     + (item.rating ? 12 : 0)
     + (item.year ? 10 : 0)
     + (item.category ? 10 : 0)
@@ -715,15 +445,8 @@ const animeRouteKeys = (item: AnimeItem) => {
     const key = normalizeRouteLookup(value);
     if (key) keys.add(key);
   };
-  const slug = normalizeRouteLookup(item.anSlug || item.animeSaltSlug || item.slug);
   add(item.id);
   add(item.slug);
-  add(item.anSlug);
-  add(item.animeSaltSlug);
-  if (slug) {
-    add(`as_${slug}`);
-    add(item.type === "movie" ? `an_mv_${slug}` : `an_${slug}`);
-  }
   return keys;
 };
 
@@ -746,30 +469,10 @@ const preloadImage = (src?: string | null) => {
   });
 };
 
-// Ultra-opt: warm the saved Firebase row on pointerdown for RS/admin content.
-// AN playback is API-driven because AnimeSalt HLS links expire; never require
-// Admin-saved media URLs for AN cards.
+// Ultra-opt: warm the saved Firebase row on pointerdown.
 const prefetchAnimePlayback = (anime: AnimeItem, opts?: { forceFresh?: boolean }) => {
   if (!anime) return;
-  const isAn = anime.source === "animesalt"
-    || String(anime.id || "").startsWith("as_")
-    || String(anime.id || "").startsWith("an_")
-    || String(anime.id || "").startsWith("an_mv_")
-    || !!anime.anSlug
-    || !!anime.animeSaltSlug;
-  if (isAn) return;
   try { loadFullFirebaseAnimeItem(anime, { forceFresh: !!opts?.forceFresh }); } catch {}
-};
-
-const getCardSourceBadge = (anime: AnimeItem | any) => {
-  const isAn = anime?.source === "animesalt"
-    || String(anime?.id || "").startsWith("as_")
-    || String(anime?.id || "").startsWith("an_")
-    || /animesalt/i.test(String(anime?.sourceName || ""))
-    || !!anime?.anSlug
-    || !!anime?.animeSaltSlug
-    || String(anime?.displayAs || "").toLowerCase() === "an";
-  return isAn ? "AN" : "RS";
 };
 
 // Expose so AnimeCard (separate file) can warm too without prop drilling.
@@ -781,7 +484,7 @@ const PosterGridCard = memo(({ anime, onClick }: { anime: AnimeItem; onClick: (a
     <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.90) 0%, rgba(0,0,0,0.22) 42%, transparent 72%)" }} />
     <div className="absolute top-1.5 right-1.5 flex flex-col items-end gap-1 z-10">
       {anime.year && <span className="gradient-primary px-2 py-0.5 rounded text-[9px] font-bold">{anime.year}</span>}
-      {(() => { const badge = getCardSourceBadge(anime); return <span className={`px-1.5 py-0.5 rounded text-[7px] font-black tracking-wider ${badge === "AN" ? "bg-accent/85 text-accent-foreground" : "bg-primary/85 text-primary-foreground"}`}>{badge}</span>; })()}
+      <span className="px-1.5 py-0.5 rounded text-[7px] font-black tracking-wider bg-primary/85 text-primary-foreground">RS</span>
     </div>
     {(anime as any).dubType === "fandub" && <span className="absolute top-1.5 left-1.5 bg-orange-600 px-1.5 py-0.5 rounded text-[8px] font-bold text-white">FAN</span>}
     <div className="absolute bottom-0 left-0 right-0 p-2">
@@ -797,43 +500,6 @@ const PosterGridCard = memo(({ anime, onClick }: { anime: AnimeItem; onClick: (a
   </button>
 ));
 
-const anDetailsCacheKey = (id: string) => `rs_an_details:${String(id || "").replace(/[^a-z0-9_-]/gi, "_")}`;
-
-const isUsableAnDetailsCache = (data: any): boolean => {
-  if (!data) return false;
-  const isStoredUrl = (url?: string | null) => {
-    const value = String(url || "").trim();
-    return !!value && !value.startsWith("animesalt://") && !value.startsWith("animesalt_movie://");
-  };
-  if ([data.movieLink, data.movieLink480, data.movieLink720, data.movieLink1080, data.movieLink4k].some(isStoredUrl)) return true;
-  return Array.isArray(data.seasons) && data.seasons.some((season: any) =>
-    Array.isArray(season?.episodes) && season.episodes.some((ep: any) =>
-      [ep?.link, ep?.link480, ep?.link720, ep?.link1080, ep?.link4k].some(isStoredUrl),
-    ),
-  );
-};
-
-const readCachedAnDetails = (id: string): AnimeItem | null => {
-  try {
-    const raw = localStorage.getItem(anDetailsCacheKey(id));
-    if (!raw) return null;
-    const cached = JSON.parse(raw);
-    if (!cached?.ts || !cached?.data || Date.now() - Number(cached.ts) > AN_DETAILS_CACHE_TTL) {
-      localStorage.removeItem(anDetailsCacheKey(id));
-      return null;
-    }
-    if (!isUsableAnDetailsCache(cached.data)) {
-      localStorage.removeItem(anDetailsCacheKey(id));
-      return null;
-    }
-    return cached.data as AnimeItem;
-  } catch { return null; }
-};
-
-const writeCachedAnDetails = (id: string, data: AnimeItem) => {
-  if (!isUsableAnDetailsCache(data)) return;
-  try { localStorage.setItem(anDetailsCacheKey(id), JSON.stringify({ ts: Date.now(), data })); } catch {}
-};
 import { db, ref, set, onValue, get } from "@/lib/firebase";
 import { useLiveTvEnabled, mainPagesFor } from "@/lib/liveTvToggle";
 import type { AnimeItem } from "@/data/animeData";
@@ -892,7 +558,6 @@ const Index = () => {
   const animeRouteId = animeRouteMatch?.params.animeId ? decodeURIComponent(animeRouteMatch.params.animeId) : null;
   const watchRouteAnimeId = watchRouteMatch?.params.animeId ? decodeURIComponent(watchRouteMatch.params.animeId) : null;
   const { webseries, movies, allAnime: firebaseAnime, categories, loading } = useFirebaseData();
-  const animeSaltItems = NO_RETIRED_ITEMS; const saltLoading = false;
   const brandingConfig = useBranding();
   const displaySiteName = brandingConfig.siteName || "RS ANIME";
 
@@ -942,33 +607,14 @@ const Index = () => {
   const inPlayerSwitchRef = useRef(false);
 
 
-  // AnimeSalt enabled state from Firebase
-  const [animeSaltEnabled, setAnimeSaltEnabled] = useState(true);
-  useEffect(() => {
-    const unsub = onValue(ref(db, "settings/animeSaltEnabled"), (snap) => {
-      const val = snap.val();
-      setAnimeSaltEnabled(val !== false); // default true
-    });
-    return () => unsub();
-  }, []);
-
-  // Merge AnimeSalt items into main data lists (only when enabled)
-  const activeSaltItems = useMemo(() => animeSaltEnabled ? animeSaltItems : [], [animeSaltEnabled, animeSaltItems]);
-
-  // Strip legacy AN entries stored in Firebase. AN now runs 100% via live API.
+  // Hide leftover rows of the removed third-party source.
   const cleanFirebaseAnime = useMemo(() => firebaseAnime.filter((a) => !isLegacyAnEntry(a)), [firebaseAnime]);
   const cleanWebseries = useMemo(() => webseries.filter((a) => !isLegacyAnEntry(a)), [webseries]);
   const cleanMovies = useMemo(() => movies.filter((a) => !isLegacyAnEntry(a)), [movies]);
 
-  const allAnime = useMemo(() => mergeAnimeCards(cleanFirebaseAnime, activeSaltItems), [cleanFirebaseAnime, activeSaltItems]);
-
-  const allSeries = useMemo(() => {
-    return mergeAnimeCards(cleanWebseries, activeSaltItems.filter((item) => item.type === "webseries"));
-  }, [cleanWebseries, activeSaltItems]);
-
-  const allMovies = useMemo(() => {
-    return mergeAnimeCards(cleanMovies, activeSaltItems.filter((item) => item.type === "movie"));
-  }, [cleanMovies, activeSaltItems]);
+  const allAnime = useMemo(() => mergeAnimeCards(cleanFirebaseAnime), [cleanFirebaseAnime]);
+  const allSeries = useMemo(() => mergeAnimeCards(cleanWebseries), [cleanWebseries]);
+  const allMovies = useMemo(() => mergeAnimeCards(cleanMovies), [cleanMovies]);
 
   // Only admin-defined categories are shown as pills/rails on the homepage.
   // Auto-derived categories from content metadata are intentionally excluded.
@@ -1052,7 +698,7 @@ const Index = () => {
   // Ad-gate state for AnimeSalt player
   const [saltAdGateActive, setSaltAdGateActive] = useState(false);
   const [globalFreeAccess, setGlobalFreeAccess] = useState(false);
-  const [saltIsPremium, setSaltIsPremium] = useState<boolean | null>(null);
+  const [saltIsPremium, setAccountPremium] = useState<boolean | null>(null);
   const [userFreeAccessExpiresAt, setUserFreeAccessExpiresAt] = useState(0);
   const [freeAccessLoaded, setFreeAccessLoaded] = useState(false);
   const [unlockBlocked, setUnlockBlocked] = useState(false);
@@ -1095,7 +741,6 @@ const Index = () => {
       setIsLoggedIn(false);
       setSelectedAnime(null);
       setPlayerState(null);
-      setSaltPlayerState(null);
       try { window.history.replaceState({}, "", "/"); } catch {}
     });
     return () => unsub();
@@ -1105,14 +750,14 @@ const Index = () => {
   useEffect(() => {
     try {
       const u = JSON.parse(localStorage.getItem("rsanime_user") || "{}");
-      if (!u.id) { setSaltIsPremium(false); return; }
+      if (!u.id) { setAccountPremium(false); return; }
       const unsub = fastValue(`users/${u.id}/premium`, (snapValue) => { const snap = { val: () => snapValue };
         const data = snap.val();
         const isPrem = !!(data && data.active === true && data.expiresAt > Date.now());
-        setSaltIsPremium(isPrem);
+        setAccountPremium(isPrem);
       });
       return () => unsub();
-    } catch { setSaltIsPremium(false); }
+    } catch { setAccountPremium(false); }
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -3149,7 +2794,7 @@ const Index = () => {
       let qOpts = getEpisodeQualityOptions(clickedEp);
       let nextAudioTracks = clickedEp.audioTracks;
       let nextSubtitleTracks = (clickedEp as any).subtitleTracks;
-      let preferredLanguage = getSavedAnAudioLanguagePref() || (playerState as any)?.selectedLanguage;
+      let preferredLanguage = getSavedAudioLanguagePref() || (playerState as any)?.selectedLanguage;
       if (playerState?.anime.source === "animesalt" && isAnimeSaltSentinel(clickedEp.link)) {
         const resolved = await resolveAnEpisodePlayback(slugFromSentinel(clickedEp.link), { seriesSlug: playerState!.anime.anSlug || playerState!.anime.animeSaltSlug || playerState!.anime.slug });
         if (resolved) Object.assign(clickedEp, resolved);
@@ -3198,7 +2843,7 @@ const Index = () => {
     let qOpts: { label: string; src: string }[] = getEpisodeQualityOptions(ep);
     let nextAudioTracks = ep.audioTracks;
     let nextSubtitleTracks = (ep as any).subtitleTracks;
-    let preferredLanguage = getSavedAnAudioLanguagePref() || (playerState as any)?.selectedLanguage;
+    let preferredLanguage = getSavedAudioLanguagePref() || (playerState as any)?.selectedLanguage;
     if (playerState.anime.source === "animesalt" && isAnimeSaltSentinel(ep.link)) {
       const resolved = await resolveAnEpisodePlayback(slugFromSentinel(ep.link), { seriesSlug: playerState.anime.anSlug || playerState.anime.animeSaltSlug || playerState.anime.slug });
       if (resolved) Object.assign(ep, resolved);
@@ -3689,7 +3334,7 @@ const Index = () => {
                   let nextSrc = getEpisodeSrc(nextEp);
                   let qOpts = getEpisodeQualityOptions(nextEp);
                   let nextAudioTracks = nextEp.audioTracks;
-                  let preferredLanguage = getSavedAnAudioLanguagePref() || (playerState as any)?.selectedLanguage;
+                  let preferredLanguage = getSavedAudioLanguagePref() || (playerState as any)?.selectedLanguage;
                   if (playerState.anime.source === "animesalt" && isAnimeSaltSentinel(nextEp.link)) {
                     // Resolve fresh HLS URLs for the next episode on-demand.
                     const resolved = await resolveAnEpisodePlayback(slugFromSentinel(nextEp.link), { seriesSlug: playerState.anime.anSlug || playerState.anime.animeSaltSlug || playerState.anime.slug });
