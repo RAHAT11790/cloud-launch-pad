@@ -18,6 +18,9 @@ const LATE_LIMIT_S = 8;
 /** Without a VAST skipoffset the viewer may still skip after this long. */
 const HARD_SKIP_S = 30;
 const START_TIMEOUT_MS = 8000;
+/** Shared across player remounts (e.g. the Abyss resolver swaps players for one episode). */
+let lastTried = { key: "", at: 0 };
+const SAME_OPEN_MS = 60_000;
 
 const fmt = (s: number) => {
   const v = Math.max(0, Math.ceil(s));
@@ -39,7 +42,6 @@ const PrerollAd = ({ eligible, adKey, mainVideo }: Props) => {
   const [started, setStarted] = useState(false);
   const adRef = useRef<HTMLVideoElement | null>(null);
   const firedRef = useRef<Set<string>>(new Set());
-  const triedRef = useRef<string>("");
   const resumeMainRef = useRef(false);
   const adOpenRef = useRef(false);
 
@@ -72,9 +74,9 @@ const PrerollAd = ({ eligible, adKey, mainVideo }: Props) => {
   useEffect(() => {
     if (!eligible || !cfg || !adKey) return;
     if (!cfg.enabled || !cfg.videoTag) return;
-    if (triedRef.current === adKey || adOpenRef.current) return;
+    if ((lastTried.key === adKey && Date.now() - lastTried.at < SAME_OPEN_MS) || adOpenRef.current) return;
     if (!prerollAllowed(cfg.videoGapMin)) return;
-    triedRef.current = adKey;
+    lastTried = { key: adKey, at: Date.now() };
     let cancelled = false;
     void loadVastAd(cfg.videoTag).then((found) => {
       if (cancelled || !found) return;

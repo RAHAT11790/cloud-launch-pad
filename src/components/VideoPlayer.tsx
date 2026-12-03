@@ -5305,7 +5305,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
           <AdsterraAdManager isPremium={isPremium} videoEl={videoRef.current} />
           {!isEmbedPlayback && (
             <PrerollAd
-              eligible={isPremium === false && !adGateActive && !deviceBlocked && !unlockBlocked}
+              eligible={!!src && isPremium === false && !adGateActive && !deviceBlocked && !unlockBlocked}
               adKey={`${animeId || title || src || ""}|${currentSeasonIdx ?? ""}|${currentEpisodeIdx ?? ""}`}
               mainVideo={videoRef.current}
             />
