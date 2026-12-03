@@ -19,7 +19,6 @@ import {
 } from "@/lib/customTasks";
 import { getLocalUserId } from "@/lib/unlockAccess";
 import { ensureGuestUser } from "@/lib/premiumAccess";
-import { firePopunderAd } from "@/lib/adsterraAds";
 import { liveSiteOrigin } from "@/lib/siteDomain";
 import InviteFriendCard from "@/components/InviteFriendCard";
 
@@ -85,17 +84,8 @@ export default function DailyTasksPage() {
     return `${base}/?ref=${encodeURIComponent(me)}`;
   }, []);
 
-  const openPopunderIfConfigured = () => {
-    // Fires the admin-configured one-click pop-under Adsterra ad on this
-    // user gesture. Never redirects to our own domain — the helper only
-    // opens real http(s) URLs and otherwise injects the ad script.
-    void firePopunderAd();
-  };
-
   const handleClaim = async (task: TaskDef) => {
     if (busy) return;
-    // Fire ad on the same user gesture — before the async DB call.
-    openPopunderIfConfigured();
     setBusy(task.id);
     const res = await claimTask(task.id);
     setBusy(null);
@@ -110,8 +100,6 @@ export default function DailyTasksPage() {
   };
 
   const handleShareClick = async () => {
-    // Fire ad on the same click gesture.
-    openPopunderIfConfigured();
     try {
       if (navigator.share) {
         await navigator.share({ title: branding.siteName || "Anime", url: shareUrl });
@@ -384,14 +372,12 @@ export default function DailyTasksPage() {
                 const waiting = check.reason?.startsWith("Wait ");
 
                 const openLink = async () => {
-                  openPopunderIfConfigured();
                   await markCustomTaskVisited(t.id);
                   if (t.url) window.open(t.url, "_blank", "noopener,noreferrer");
                 };
 
                 const doClaim = async () => {
                   if (isBusy) return;
-                  openPopunderIfConfigured();
                   setBusy(`custom:${t.id}`);
                   const r = await claimCustomTask(t);
                   setBusy(null);

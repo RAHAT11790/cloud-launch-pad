@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { Users, Copy, Share2, Coins, ShieldCheck, Clock, AlertTriangle, Sparkles, Check } from "lucide-react";
 import { getLocalUserId } from "@/lib/unlockAccess";
 import { ensureGuestUser } from "@/lib/premiumAccess";
-import { firePopunderAd } from "@/lib/adsterraAds";
 import { liveSiteOrigin } from "@/lib/siteDomain";
 
 interface Props {
@@ -26,8 +25,6 @@ export default function InviteFriendCard({ variant = "full", siteName = "our pla
   }, []);
 
   const copyLink = async () => {
-    // Fire configured pop-under on the same gesture (no site self-redirect).
-    void firePopunderAd();
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
@@ -39,7 +36,6 @@ export default function InviteFriendCard({ variant = "full", siteName = "our pla
   };
 
   const shareLink = async () => {
-    void firePopunderAd();
     try {
       if (navigator.share) {
         await navigator.share({

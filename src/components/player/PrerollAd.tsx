@@ -13,11 +13,11 @@ interface Props {
   mainVideo: HTMLVideoElement | null;
 }
 
-/** If the episode already played this long before the ad arrived, skip the ad. */
-const LATE_LIMIT_S = 8;
 /** Without a VAST skipoffset the viewer may still skip after this long. */
 const HARD_SKIP_S = 30;
 const START_TIMEOUT_MS = 8000;
+/** How long the episode waits at 0:00 for the ad server's answer. */
+const ASK_TIMEOUT_MS = 4500;
 /** Shared across player remounts (e.g. the Abyss resolver swaps players for one episode). */
 let lastTried = { key: "", at: 0 };
 const SAME_OPEN_MS = 60_000;
@@ -40,10 +40,15 @@ const PrerollAd = ({ eligible, adKey, mainVideo }: Props) => {
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [started, setStarted] = useState(false);
+  /** Asking the ad server: the episode is held at its start, like YouTube. */
+  const [asking, setAsking] = useState(false);
   const adRef = useRef<HTMLVideoElement | null>(null);
   const firedRef = useRef<Set<string>>(new Set());
   const resumeMainRef = useRef(false);
   const adOpenRef = useRef(false);
+  // Latest episode element without restarting the ad request when it mounts.
+  const mainRef = useRef<HTMLVideoElement | null>(mainVideo);
+  mainRef.current = mainVideo;
 
   useEffect(() => fastValue("settings/adcash", (v) => setCfg(normalizeAdcash(v))), []);
 
@@ -78,10 +83,20 @@ const PrerollAd = ({ eligible, adKey, mainVideo }: Props) => {
     if (!prerollAllowed(cfg.videoGapMin)) return;
     lastTried = { key: adKey, at: Date.now() };
     let cancelled = false;
-    void loadVastAd(cfg.videoTag).then((found) => {
-      if (cancelled || !found) return;
-      const v = mainVideo;
-      if (v && v.currentTime > LATE_LIMIT_S) return;
+    setAsking(true);
+    const release = () => {
+      setAsking(false);
+      const v = mainRef.current;
+      if (v && v.paused && !adOpenRef.current) v.play().catch(() => {});
+    };
+    void loadVastAd(cfg.videoTag, { timeoutMs: ASK_TIMEOUT_MS }).then((found) => {
+      if (cancelled) return;
+      cancelled = true;
+      if (!found) { release(); return; }
+      // The episode was held at its start while asking (resume points included),
+      // so the ad always comes first.
+      const v = mainRef.current;
+      setAsking(false);
       firedRef.current = new Set();
       adOpenRef.current = true;
       resumeMainRef.current = !!v;
@@ -89,8 +104,21 @@ const PrerollAd = ({ eligible, adKey, mainVideo }: Props) => {
       setAd(found);
       setDur(found.duration);
     });
-    return () => { cancelled = true; };
-  }, [eligible, cfg, adKey, mainVideo]);
+    return () => { if (!cancelled) { cancelled = true; release(); } };
+  }, [eligible, cfg, adKey]);
+
+  // While the ad server is answering, the episode waits at its start.
+  useEffect(() => {
+    if (!asking || !mainVideo) return;
+    const hold = () => { try { mainVideo.pause(); } catch { /* ignore */ } };
+    hold();
+    mainVideo.addEventListener("play", hold);
+    mainVideo.addEventListener("playing", hold);
+    return () => {
+      mainVideo.removeEventListener("play", hold);
+      mainVideo.removeEventListener("playing", hold);
+    };
+  }, [asking, mainVideo]);
 
   // While the ad is up, the episode stays paused (remote keys, autoplay, retries).
   useEffect(() => {

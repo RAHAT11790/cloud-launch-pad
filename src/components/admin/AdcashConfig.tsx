@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { db, ref, onValue, set } from "@/lib/firebase";
 import { toast } from "sonner";
-import { Zap, Film, Save, Timer } from "lucide-react";
+import { Film, Save, Timer } from "lucide-react";
 import { extractVastTagUrl, normalizeAdcash } from "@/lib/adsterraAds";
 
 interface Props { inputClass: string; btnPrimary: string; }
@@ -10,13 +10,12 @@ interface Props { inputClass: string; btnPrimary: string; }
 const AdcashConfig = ({ inputClass, btnPrimary }: Props) => {
   const [enabled, setEnabled] = useState(true);
   const [videoTag, setVideoTag] = useState("");
-  const [gapMin, setGapMin] = useState("2");
-  const [popunder, setPopunder] = useState("");
+  const [gapMin, setGapMin] = useState("0");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => onValue(ref(db, "settings/adcash"), (snap) => {
     const v = normalizeAdcash(snap.val());
-    setEnabled(v.enabled); setVideoTag(v.videoTag); setGapMin(String(v.videoGapMin)); setPopunder(v.popunder);
+    setEnabled(v.enabled); setVideoTag(v.videoTag); setGapMin(String(v.videoGapMin));
   }), []);
 
   const save = async () => {
@@ -27,7 +26,7 @@ const AdcashConfig = ({ inputClass, btnPrimary }: Props) => {
     if (!Number.isFinite(gap) || gap < 0 || gap > 240) { toast.error("Gap must be 0–240 minutes"); return; }
     setSaving(true);
     try {
-      await set(ref(db, "settings/adcash"), { enabled, videoTag: tag, videoGapMin: gap, popunder: popunder.trim() });
+      await set(ref(db, "settings/adcash"), { enabled, videoTag: tag, videoGapMin: gap, popunder: "" });
       setVideoTag(tag);
       toast.success("Adcash ads saved");
     } catch { toast.error("Save failed"); }
@@ -45,7 +44,7 @@ const AdcashConfig = ({ inputClass, btnPrimary }: Props) => {
             <span className="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center">💠</span>
             <h3 className="text-sm font-bold text-white truncate">Adcash Ads</h3>
           </div>
-          <p className="text-[11px] text-white/50 mt-1">Video player only. Video ad plays before the episode (like YouTube); Premium users never see it.</p>
+          <p className="text-[11px] text-white/50 mt-1">Player ad: one video ad before each episode (like YouTube). No pop-ups. Premium users never see it.</p>
         </div>
         <label className="inline-flex items-center gap-2 text-[11px] text-white/80 shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
           <input type="checkbox" className="accent-sky-500" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
@@ -70,16 +69,6 @@ const AdcashConfig = ({ inputClass, btnPrimary }: Props) => {
         </div>
         <input type="number" min={0} max={240} inputMode="numeric" value={gapMin} onChange={(e) => setGapMin(e.target.value)} className={inputClass} />
         <p className="text-[10px] text-white/45">0 = before every episode. 2 = at most one video ad every 2 minutes.</p>
-      </div>
-
-      <div className="space-y-1.5 min-w-0">
-        <div className="flex items-center gap-2">
-          <Zap className="w-3.5 h-3.5 text-amber-300" />
-          <span className="text-[11px] font-semibold text-white/85">Popunder script</span>
-        </div>
-        <textarea value={popunder} onChange={(e) => setPopunder(e.target.value)} rows={3} className={codeArea}
-          placeholder={"<script>aclib.runPop({ zoneId: '...' });</script>"} />
-        <p className="text-[10px] text-white/45">Used in the player when the Adsterra popunder box is empty, same cool-down as Adsterra.</p>
       </div>
 
       <button onClick={save} disabled={saving} className={btnPrimary + " w-full inline-flex items-center justify-center gap-1.5"}>

@@ -58,3 +58,9 @@ describe("Adcash video ad (pre-roll)", () => {
     expect(mergeAdNetworks({}, { enabled: false, popunder: "B" }).popunder).toBe("");
   });
 });
+
+describe("Video ad rule: one before every episode", () => {
+  it("with nothing saved, the gap is 0 so every episode change gets its own pre-roll", () => {
+    expect(normalizeAdcash(null).videoGapMin).toBe(0);
+  });
+});

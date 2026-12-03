@@ -195,7 +195,7 @@ export function normalizeAdcash(v: any): AdcashConfig {
     popunder: typeof v?.popunder === "string" ? v.popunder.trim() : "",
     // Missing field = the owner's Adcash tag; a saved empty box turns the video ad off.
     videoTag: typeof v?.videoTag === "string" ? extractVastTagUrl(v.videoTag) : DEFAULT_ADCASH_VIDEO_TAG,
-    videoGapMin: Number.isFinite(gap) && gap >= 0 ? Math.min(gap, 240) : 2,
+    videoGapMin: Number.isFinite(gap) && gap >= 0 ? Math.min(gap, 240) : 0,
   };
 }
 /** Combined player config: Adsterra first, Adcash pop-under fills an empty slot. */

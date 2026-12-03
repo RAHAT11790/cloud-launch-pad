@@ -18,7 +18,6 @@ import { useEmbeddedTracks } from "@/hooks/useEmbeddedTracks";
 import { decodeSubtitleBytes, parseSubtitleFile, uniqueLines } from "@/lib/subtitleFormats";
 import { EmbeddedSubtitleLayer, SUBTITLE_FONTS } from "@/components/player/EmbeddedSubtitleLayer";
 import { EmbeddedTracksPanel } from "@/components/player/EmbeddedTracksPanel";
-import AdsterraAdManager from "@/components/AdsterraAdManager";
 import PrerollAd from "@/components/player/PrerollAd";
 import { PlayerGlyph } from "@/components/player/PlayerGlyph";
 import { Play, Pause, Volume2, VolumeX, Settings, X, Lock, Unlock, ArrowLeft, ChevronRight, ChevronDown, FastForward, Crop, Check, ExternalLink, Loader2, Download, Server, Subtitles, Languages, Star, Tv, Share2, RefreshCw, Send, ChevronUp, Plus, Minus } from "lucide-react";
@@ -29,7 +28,6 @@ import { createUnlockLinksForAllServices, createTelegramBotUnlockLink, getCurren
 import { isUnlockBlockActive } from "@/lib/unlockBlock";
 import VideoEngagement from "@/components/VideoEngagement";
 import VideoReactionsBar from "@/components/VideoReactionsBar";
-import { fireAdOnly } from "@/lib/adEngagement";
 
 import { guestStore, isGuest } from "@/lib/guestStore";
 import { optimizedImageUrl } from "@/lib/imageCache";
@@ -5302,7 +5300,6 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
               onDragStart={(e) => e.preventDefault()}
             />
           )}
-          <AdsterraAdManager isPremium={isPremium} videoEl={videoRef.current} />
           {!isEmbedPlayback && (
             <PrerollAd
               eligible={!!src && isPremium === false && !adGateActive && !deviceBlocked && !unlockBlocked}
@@ -6870,7 +6867,6 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                     const openStep = (i: number) => {
                       const step = steps[i];
                       if (!step) return;
-                      try { if (i === 0) fireAdOnly("download-start", isPremium); } catch {}
                       recordDownloadEvent("telegram", Math.max(1, step.episodes.length));
                       setTgSentSteps((prev) => new Set(prev).add(i));
                       window.open(step.url, "_blank", "noopener,noreferrer");

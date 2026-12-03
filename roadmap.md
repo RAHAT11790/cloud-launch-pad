@@ -1,5 +1,11 @@
 # Roadmap
 
+## Only one video ad before each episode, no pop-ups (2026-12-03)
+- [x] Removed the site-wide Adcash Auto Tag (pop-up ads with URL + ✕ on home/admin).
+- [x] Removed pop-unders/Direct Link from player taps, download-start, daily tasks and invite card; Adcash pop-under box removed.
+- [x] Episode waits at 0:00 while the ad server answers; ad then episode (also on resume and every episode change). Phone test with a filled test answer: E1 and E2 each got one ad, Skip works, episode then plays.
+- [ ] Real Adcash fill — the live tag answers empty from the test server; Adcash decides fill per visitor/country.
+
 ## Adcash video ad + popunder, Telegram link tags (2026-12-03)
 - [x] AdOperator box replaced by "Adcash Ads" (video player only): video ad link (owner's tag pre-set), minimum gap, empty popunder box.
 - [x] YouTube-style pre-roll before each episode for free viewers (Ad timer, Skip after VAST time, Visit advertiser, mute); Premium never sees it.
