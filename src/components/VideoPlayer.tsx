@@ -9,7 +9,7 @@ import { MagnifyingGlass } from "@phosphor-icons/react";
 import { getDeviceId } from "@/lib/premiumDevice";
 import { buildTrackLabel } from "@/lib/mkv/mkvDemux";
 import { useState, useRef, useEffect, useCallback, useMemo, memo, type CSSProperties } from "react";
-import { remoteActionFor, stepIndex, channelIndexFromDigits, stepVolume, WHEEL_VOLUME_STEP } from "@/lib/remoteKeys";
+import { remoteActionFor, stepIndex, stepVolume, WHEEL_VOLUME_STEP } from "@/lib/remoteKeys";
 import { isAbyssLink, resolveAbyss, invalidateAbyss } from "@/lib/abyss";
 import Hls from "hls.js";
 import { useBranding } from "@/hooks/useBranding";
@@ -19,6 +19,7 @@ import { decodeSubtitleBytes, parseSubtitleFile, uniqueLines } from "@/lib/subti
 import { EmbeddedSubtitleLayer, SUBTITLE_FONTS } from "@/components/player/EmbeddedSubtitleLayer";
 import { EmbeddedTracksPanel } from "@/components/player/EmbeddedTracksPanel";
 import AdsterraAdManager from "@/components/AdsterraAdManager";
+import { fireAdOnly } from "@/lib/adEngagement";
 import { PlayerGlyph } from "@/components/player/PlayerGlyph";
 import { Play, Pause, Volume2, VolumeX, Settings, X, Lock, Unlock, ArrowLeft, ChevronRight, ChevronDown, FastForward, Crop, Check, ExternalLink, Loader2, Download, Server, Subtitles, Languages, Star, Tv, Share2, RefreshCw, Send, ChevronUp, Plus, Minus } from "lucide-react";
 import type { AnimeItem, Season } from "@/data/animeData";
@@ -347,8 +348,6 @@ interface VideoPlayerProps {
   preferProxy?: boolean;
   /** Extra, non-RS servers (e.g. Direct Link) shown in the same Server panel. */
   extraServers?: { id: string; label: string; active: boolean; onSelect: () => void }[];
-  /** Live TV channel list for remote CH+/CH-/number zapping. Episodes are derived from episodeList. */
-  remoteChannels?: { items: { id: string; name: string; logo?: string }[]; activeIndex: number; onSelect: (index: number) => void };
 }
 
 type DownloadEpisodeOption = {
@@ -475,7 +474,7 @@ const normalizeDownloadQualityKey = (label: string) => {
   return value || "default";
 };
 
-const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, onClose, onLanguageChange, onNextEpisode, episodeList, qualityOptions, audioTracks: propAudioTracks, subtitleTracks: propSubtitleTracks, animeId, onSaveProgress, hideDownload, noProxy, noServerSwitch, seasons, currentSeasonIdx, currentEpisodeIdx, onSeasonChange, suggestedAnime, onSuggestedClick, nextEpisodeSrc, forceEmbedMode, initialSeekTime, shareLink, buildShareLinkForEpisode, onInfoClick, onLibraryClick, preferProxy = false, extraServers = [], remoteChannels }: VideoPlayerProps) => {
+const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, onClose, onLanguageChange, onNextEpisode, episodeList, qualityOptions, audioTracks: propAudioTracks, subtitleTracks: propSubtitleTracks, animeId, onSaveProgress, hideDownload, noProxy, noServerSwitch, seasons, currentSeasonIdx, currentEpisodeIdx, onSeasonChange, suggestedAnime, onSuggestedClick, nextEpisodeSrc, forceEmbedMode, initialSeekTime, shareLink, buildShareLinkForEpisode, onInfoClick, onLibraryClick, preferProxy = false, extraServers = [] }: VideoPlayerProps) => {
   const branding = useBranding();
   const watermark = useWatermarkSettings();
   const playerLoaderLogo = branding.playerLogoUrl || branding.logoUrl;
@@ -5011,10 +5010,9 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
   // One window-level listener (capture, before the TV focus navigator) so a
   // remote works whether focus sits on the video, the page body or a hidden control.
   type RemoteOsd =
-    | { kind: "channel"; num: number; total: number; name: string; logo?: string; live: boolean }
+    | { kind: "channel"; num: number; total: number; name: string; logo?: string }
     | { kind: "volume"; value: number; muted: boolean }
-    | { kind: "play"; playing: boolean }
-    | { kind: "digits"; text: string };
+    | { kind: "play"; playing: boolean };
   const [remoteOsd, setRemoteOsd] = useState<RemoteOsd | null>(null);
   const remoteOsdTimerRef = useRef<number | null>(null);
   const flashRemoteOsd = useCallback((osd: RemoteOsd, ms = 1600) => {
@@ -5024,20 +5022,10 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
   }, []);
   useEffect(() => () => { if (remoteOsdTimerRef.current) window.clearTimeout(remoteOsdTimerRef.current); }, []);
 
-  // Channels (Live TV) or episodes (series) the remote can step through.
+  // Series episodes the remote can step through.
   const remoteList = useMemo(() => {
-    if (remoteChannels && remoteChannels.items.length > 0) {
-      return {
-        live: true,
-        names: remoteChannels.items.map((c) => c.name),
-        logos: remoteChannels.items.map((c) => c.logo),
-        active: remoteChannels.activeIndex,
-        select: remoteChannels.onSelect,
-      };
-    }
     if (episodeList && episodeList.length > 1) {
       return {
-        live: false,
         names: episodeList.map((ep) => (ep.title ? `Episode ${ep.number} · ${ep.title}` : `Episode ${ep.number}`)),
         logos: episodeList.map(() => undefined as string | undefined),
         active: episodeList.findIndex((ep) => ep.active),
@@ -5045,20 +5033,20 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
       };
     }
     return null;
-  }, [remoteChannels, episodeList]);
+  }, [episodeList]);
 
   const zapTo = useCallback((index: number) => {
     if (!remoteList) return;
     if (index === remoteList.active) return;
-    flashRemoteOsd({ kind: "channel", num: index + 1, total: remoteList.names.length, name: remoteList.names[index] || "", logo: remoteList.logos[index], live: remoteList.live }, 2200);
+    flashRemoteOsd({ kind: "channel", num: index + 1, total: remoteList.names.length, name: remoteList.names[index] || "", logo: remoteList.logos[index] }, 2200);
     remoteList.select(index);
   }, [flashRemoteOsd, remoteList]);
 
   const zapStep = useCallback((dir: 1 | -1) => {
     if (!remoteList) return;
-    const next = stepIndex(remoteList.names.length, remoteList.active, dir, remoteList.live);
+    const next = stepIndex(remoteList.names.length, remoteList.active, dir, false);
     if (next === null) {
-      flashRemoteOsd({ kind: "channel", num: remoteList.active + 1, total: remoteList.names.length, name: dir > 0 ? "Last episode" : "First episode", live: false }, 1200);
+      flashRemoteOsd({ kind: "channel", num: remoteList.active + 1, total: remoteList.names.length, name: dir > 0 ? "Last episode" : "First episode" }, 1200);
       return;
     }
     zapTo(next);
@@ -5077,10 +5065,6 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
     applyPlayerVolume(level, nextMuted);
     flashRemoteOsd({ kind: "volume", value: nextMuted ? 0 : level, muted: nextMuted });
   }, [applyPlayerVolume, boostedVolume, flashRemoteOsd, muted]);
-
-  const digitBufferRef = useRef("");
-  const digitTimerRef = useRef<number | null>(null);
-  useEffect(() => () => { if (digitTimerRef.current) window.clearTimeout(digitTimerRef.current); }, []);
 
   const remoteKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   remoteKeyRef.current = (e: KeyboardEvent) => {
@@ -5128,7 +5112,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
 
     const action = remoteActionFor(
       { key: e.key, keyCode: e.keyCode },
-      { onControl, hasChannels: !!remoteList?.live, arrowsNavigate: tv && showControls && !locked },
+      { onControl, arrowsNavigate: tv && showControls && !locked },
     );
     if (!action) return;
     if (locked && action !== "back") { resetHideTimer(); return; }
@@ -5154,21 +5138,6 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
       case "chUp": if (!remoteList) return; consume(); zapStep(-1); return;
       case "chDown": if (!remoteList) return; consume(); zapStep(1); return;
       case "fullscreen": consume(); void toggleFullscreen(); return;
-      case "digit": {
-        if (!remoteList) return;
-        consume();
-        digitBufferRef.current = (digitBufferRef.current + e.key).slice(-3);
-        const typed = digitBufferRef.current;
-        flashRemoteOsd({ kind: "digits", text: typed }, 2000);
-        if (digitTimerRef.current) window.clearTimeout(digitTimerRef.current);
-        digitTimerRef.current = window.setTimeout(() => {
-          digitBufferRef.current = "";
-          const idx = channelIndexFromDigits(typed, remoteList.names.length);
-          if (idx === null) { flashRemoteOsd({ kind: "digits", text: `${typed} — no channel` }, 1400); return; }
-          zapTo(idx);
-        }, 1300);
-        return;
-      }
       case "back": {
         consume();
         if (panelOpen) {
@@ -5303,7 +5272,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
           <AdsterraAdManager isPremium={isPremium} videoEl={videoRef.current} />
 
           {!isEmbedPlayback && loadingBackdrop && (
-            <div className={`player-load-backdrop ${anime ? "" : "is-contain"} ${frameReady ? "is-gone" : ""}`} aria-hidden="true">
+            <div className={`player-load-backdrop ${frameReady ? "is-gone" : ""}`} aria-hidden="true">
               <img src={loadingBackdrop} alt="" decoding="async" draggable={false} />
             </div>
           )}
@@ -5436,16 +5405,11 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
               ) : null}
               <div className="min-w-0">
                 <div className="text-[11px] font-bold tracking-[0.18em] text-primary">
-                  {remoteOsd.live ? "CH" : "EP"} {String(remoteOsd.num).padStart(2, "0")}
+                  EP {String(remoteOsd.num).padStart(2, "0")}
                   <span className="opacity-60 font-semibold tracking-normal"> / {remoteOsd.total}</span>
                 </div>
                 <div className="text-base font-bold truncate max-w-[52vw]">{remoteOsd.name}</div>
               </div>
-            </div>
-          )}
-          {remoteOsd?.kind === "digits" && (
-            <div className="rs-remote-osd absolute top-4 right-4 z-[85] pointer-events-none rounded-2xl px-5 py-3 text-2xl font-black tracking-[0.2em] font-mono">
-              {remoteOsd.text}<span className="animate-pulse text-primary">_</span>
             </div>
           )}
           {remoteOsd?.kind === "volume" && (
@@ -5476,11 +5440,11 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
               {remoteList && (
                 <>
                   <div className="rs-remote-group">
-                    <button type="button" className="rs-remote-btn" title={remoteList.live ? "Channel up (↑ / PgUp)" : "Previous episode (PgUp)"} aria-label={remoteList.live ? "Channel up" : "Previous episode"} onClick={() => { zapStep(-1); resetHideTimer(); }}>
+                    <button type="button" className="rs-remote-btn" title="Previous episode (PgUp)" aria-label="Previous episode" onClick={() => { zapStep(-1); resetHideTimer(); }}>
                       <ChevronUp className="w-5 h-5" />
                     </button>
-                    <span className="rs-remote-label">{remoteList.live ? "CH" : "EP"}</span>
-                    <button type="button" className="rs-remote-btn" title={remoteList.live ? "Channel down (↓ / PgDn)" : "Next episode (PgDn)"} aria-label={remoteList.live ? "Channel down" : "Next episode"} onClick={() => { zapStep(1); resetHideTimer(); }}>
+                    <span className="rs-remote-label">EP</span>
+                    <button type="button" className="rs-remote-btn" title="Next episode (PgDn)" aria-label="Next episode" onClick={() => { zapStep(1); resetHideTimer(); }}>
                       <ChevronDown className="w-5 h-5" />
                     </button>
                   </div>
@@ -6861,6 +6825,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                     const openStep = (i: number) => {
                       const step = steps[i];
                       if (!step) return;
+                      fireAdOnly("telegram", isPremium);
                       recordDownloadEvent("telegram", Math.max(1, step.episodes.length));
                       setTgSentSteps((prev) => new Set(prev).add(i));
                       window.open(step.url, "_blank", "noopener,noreferrer");
@@ -6940,6 +6905,7 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                                       <Button variant="ghost" size="icon" className="shrink-0 text-primary" aria-label={`Telegram episode ${ep.episodeNumber}`} disabled={!botUrl} onClick={() => {
                                         const url = buildTelegramDownloadUrl({botUrl, title: animeTitle, season: seasonNumber, episodes: [ep.episodeNumber], qualities: using.length ? using : avail});
                                         if (!url) return;
+                                        fireAdOnly("telegram", isPremium);
                                         recordDownloadEvent("telegram", 1);
                                         window.open(url, "_blank", "noopener,noreferrer");
                                       }}><Send size={16} /></Button>

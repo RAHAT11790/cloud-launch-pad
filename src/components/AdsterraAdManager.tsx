@@ -10,7 +10,6 @@ import {
   TAG_VERIFY_MS,
   subscribeAdsterraConfig,
 } from "@/lib/adsterraAds";
-import { stopAdGuard } from "@/lib/adGuard";
 import { adSlotReady, msUntilAdSlot, noteAdShown, startAdSession, stopAdSession } from "@/lib/adPacing";
 
 interface Props { isPremium?: boolean | null; videoEl?: HTMLVideoElement | null; }
@@ -28,7 +27,7 @@ const AdsterraAdManager = ({ isPremium, videoEl }: Props) => {
   useEffect(() => {
     enterAdsterraPlayerScope();
     startAdSession();
-    return () => { exitAdsterraPlayerScope(); stopAdGuard(); };
+    return () => { exitAdsterraPlayerScope(); };
   }, []);
 
   useEffect(() => () => { stopAdSession(); }, []);
@@ -39,7 +38,6 @@ const AdsterraAdManager = ({ isPremium, videoEl }: Props) => {
   useEffect(() => {
     if (isPremium === null || isPremium === undefined) return;
     setAdsterraPremium(!!isPremium);
-    stopAdGuard();
     if (isPremium) return;
 
     // Tags are mounted ~1.5 s before the first slot, so that slot really opens an ad.
@@ -59,7 +57,7 @@ const AdsterraAdManager = ({ isPremium, videoEl }: Props) => {
           // tag (its own frequency cap) switches the next tap to the Direct
           // Link instead of eating the slot — ads keep running all session.
           await new Promise((r) => window.setTimeout(r, TAG_VERIFY_MS));
-          if (tagOpenedSince(askedAt - 1000)) noteAdShown();
+          if (tagOpenedSince(askedAt)) noteAdShown();
           else markTagCapped();
         }
       } catch {

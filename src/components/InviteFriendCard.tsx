@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { usePremium } from "@/hooks/usePremium";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Users, Copy, Share2, Coins, ShieldCheck, Clock, AlertTriangle, Sparkles, Check } from "lucide-react";
 import { getLocalUserId } from "@/lib/unlockAccess";
 import { ensureGuestUser } from "@/lib/premiumAccess";
-import { firePopunderAd } from "@/lib/adsterraAds";
+import { firePopunderAd, getAdsterraConfig } from "@/lib/adsterraAds";
 import { liveSiteOrigin } from "@/lib/siteDomain";
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
  * and shows the anti-fraud / 30-minute reward guide.
  */
 export default function InviteFriendCard({ variant = "full", siteName = "our platform" }: Props) {
+  const { isPremium, loaded } = usePremium();
+  useEffect(() => { void getAdsterraConfig(); }, []);
   const [copied, setCopied] = useState(false);
 
   const inviteUrl = useMemo(() => {
@@ -27,7 +30,7 @@ export default function InviteFriendCard({ variant = "full", siteName = "our pla
 
   const copyLink = async () => {
     // Fire configured pop-under on the same gesture (no site self-redirect).
-    void firePopunderAd();
+    if (loaded && !isPremium) void firePopunderAd();
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
@@ -39,7 +42,7 @@ export default function InviteFriendCard({ variant = "full", siteName = "our pla
   };
 
   const shareLink = async () => {
-    void firePopunderAd();
+    if (loaded && !isPremium) void firePopunderAd();
     try {
       if (navigator.share) {
         await navigator.share({

@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from "react";
 import { currentChatProfile, subscribeMentions } from "@/lib/communityChat";
-import { useLiveTvEnabled, mainPagesFor } from "@/lib/liveTvToggle";
-import { House, FilmStrip, Television, FilmReel, ChatsCircle, UserCircle, type Icon } from "@phosphor-icons/react";
+import { MAIN_PAGES } from "@/lib/mainNavigation";
+import { House, FilmStrip, FilmReel, ChatsCircle, UserCircle, type Icon } from "@phosphor-icons/react";
 
 interface BottomNavProps {
   activePage: string;
@@ -11,7 +11,6 @@ interface BottomNavProps {
 const ALL_ITEMS: { id: string; label: string; Icon: Icon }[] = [
   { id: "home", label: "Home", Icon: House },
   { id: "series", label: "Series", Icon: FilmStrip },
-  { id: "livetv", label: "Live TV", Icon: Television },
   { id: "movies", label: "Movies", Icon: FilmReel },
   { id: "chat", label: "Chat", Icon: ChatsCircle },
   { id: "profile", label: "Profile", Icon: UserCircle },
@@ -32,8 +31,7 @@ function useChatMentionCount() {
 
 const BottomNav = ({ activePage, onNavigate }: BottomNavProps) => {
   const mentions = useChatMentionCount();
-  const liveOn = useLiveTvEnabled();
-  const pages = [...mainPagesFor(liveOn), "profile"];
+  const pages: readonly string[] = [...MAIN_PAGES, "profile"];
   const items = ALL_ITEMS.filter((item) => pages.includes(item.id));
   return (
     <nav className="nv-bar fixed bottom-0 left-0 right-0 h-[65px] z-50 grid items-center px-2"

@@ -1,19 +1,12 @@
 # Roadmap
 
-## Only one video ad before each episode, no pop-ups (2026-12-03)
-- [x] Removed the site-wide Adcash Auto Tag (pop-up ads with URL + ✕ on home/admin).
-- [x] Removed pop-unders/Direct Link from player taps, download-start, daily tasks and invite card; Adcash pop-under box removed.
-- [x] Episode waits at 0:00 while the ad server answers; ad then episode (also on resume and every episode change). Phone test with a filled test answer: E1 and E2 each got one ad, Skip works, episode then plays.
-- [ ] Real Adcash fill — the live tag answers empty from the test server; Adcash decides fill per visitor/country.
-
-## Adcash video ad + popunder, Telegram link tags (2026-12-03)
-- [x] AdOperator box replaced by "Adcash Ads" (video player only): video ad link (owner's tag pre-set), minimum gap, empty popunder box.
-- [x] YouTube-style pre-roll before each episode for free viewers (Ad timer, Skip after VAST time, Visit advertiser, mute); Premium never sees it.
-- [x] Real tag is requested by the player on a 390px phone test; from the test server it answers with no ad (empty), episode plays normally.
-- [x] Ad screen exercised with a filled answer: episode held at 0:00, ad plays, Skip appears after 5 s, episode resumes after Skip.
-- [x] Telegram Post buttons and bulk-post site link now carry utm_source=telegram&utm_medium=social.
-- [ ] Real Adcash ad delivery — Adcash decides fill per visitor/country; check Adcash reports after publish.
-- [ ] Adcash popunder — owner will paste the script.
+## Adsterra-only restoration and permanent TV removal (2026-12-04)
+- [x] Removed Live TV pages, navigation, admin controls, router and proxy sources; series/movie TV-device keys remain (11 remote regression tests).
+- [x] Deleted Live TV channels/categories, playlist/proxy settings, Adcash/AdOperator settings and router row; read back absent. Deleted the live Cloud function and both `live-tv-proxy`/`livetv-proxy` in the connected EGD server. Connected Cloudflare list contains no TV worker.
+- [x] Restored Adsterra player, task/invite and Telegram download triggers without trapping users or fabricating impressions. A blocked browser open does not consume a slot; configured provider connections preconnect without firing ads.
+- [x] Real admin analytics API loads. Fixed the false red drop warning that compared partial today with a complete yesterday; genuine completed-day warnings remain. Modernized the settings form; saved original settings and read them back after reload. Dark 360px screen has no overflow.
+- [x] 63 focused tests passed. Real 390px King the Land E1/E2 playback, player Smartlink fallback, Invite Copy sponsor, two download sponsor steps, ad-free fresh final document, native MKV download start with correct filename, Telegram episode link and return to player passed with no page errors.
+- [ ] Provider delivery: actual Popunder (`abscloud.org`) and download banner/Social Bar (`bauval.org`) scripts answer HTTP 200 with zero bytes in this environment. Smartlink sponsor tabs open successfully; primary Popunder/banner creatives and any CPM increase cannot be verified until Adsterra delivers nonempty placements. No sample ad response was used.
 
 ## Player controls redesign v2 (2026-11-28)
 - [x] Bare white line icons straight on the video (no tiles, glow or shadow), even dim + edge scrim, moderate portrait/landscape sizes.

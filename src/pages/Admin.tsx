@@ -91,7 +91,6 @@ const TelegramWelcomeManager = lazySection(() => import("@/components/admin/Tele
 const LoginAccessManager = lazySection(() => import("@/components/admin/LoginAccessManager"), "Login Settings");
 const EmailServiceManager = lazySection(() => import("@/components/admin/EmailServiceManager"), "Email Service");
 const VideoServersManager = lazySection(() => import("@/components/admin/VideoServersManager"), "Video Servers");
-const LiveTvManager = lazySection(() => import("@/components/admin/LiveTvManager"), "Live TV");
 const TgUrlChangerManager = lazySection(() => import("@/components/admin/TgUrlChangerManager"), "TG URL Changer");
 const UrlChangerManager = lazySection(() => import("@/components/admin/UrlChangerManager"), "URL Changer");
 const SecurityCenter = lazySection(() => import("@/components/admin/SecurityCenter"), "Security Center");
@@ -218,7 +217,7 @@ const normalizeTelegramButtonText = (value: string) => String(value || DEFAULT_T
  .replace(/\s+/g, " ")
  .trim();
 
-type Section = "dashboard" | "categories" | "webseries" | "weekly-episode" | "movies" | "users" | "new-releases" | "notifications" | "tmdb-fetch" | "add-content" | "redeem-codes" | "bkash-payments" | "premium-users" | "device-limits" | "maintenance" | "free-access" | "settings" | "comments" | "analytics" | "auto-import" | "animesalt-manager" | "telegram-post" | "tg-url-changer" | "live-support" | "ui-themes" | "hero-pinned" | "edge-router" | "branding" | "ai-config" | "live-tv" | "url-changer" | "link-checker" | "video-servers" | "unlock-duration" | "email-service" | "apk-dw" | "egd-manager" | "cf-manager" | "fb-analytics" | "adsterra" | "domain-checker" | "backdrop-ai" | "security-center" | "browser-access" | "task-manager" | "tg-download" | "download-manager" | "profile-shop" | "global-chat" | "payment-gateway" | "player-watermark";
+type Section = "dashboard" | "categories" | "webseries" | "weekly-episode" | "movies" | "users" | "new-releases" | "notifications" | "tmdb-fetch" | "add-content" | "redeem-codes" | "bkash-payments" | "premium-users" | "device-limits" | "maintenance" | "free-access" | "settings" | "comments" | "analytics" | "auto-import" | "animesalt-manager" | "telegram-post" | "tg-url-changer" | "live-support" | "ui-themes" | "hero-pinned" | "edge-router" | "branding" | "ai-config" | "url-changer" | "link-checker" | "video-servers" | "unlock-duration" | "email-service" | "apk-dw" | "egd-manager" | "cf-manager" | "fb-analytics" | "adsterra" | "domain-checker" | "backdrop-ai" | "security-center" | "browser-access" | "task-manager" | "tg-download" | "download-manager" | "profile-shop" | "global-chat" | "payment-gateway" | "player-watermark";
 
 const ADMIN_BN_TRANSLATIONS: Array<[RegExp, string]> = [
  [/AI সেটিংস সেভ হয়েছে/g, "AI settings saved"], [/AI চালু হয়েছে/g, "AI enabled"], [/AI বন্ধ হয়েছে/g, "AI disabled"], [/AI চালু আছে/g, "AI is enabled"], [/AI বন্ধ আছে/g, "AI is disabled"], [/AI URL enter আগে/g, "Enter the AI URL first"],
@@ -1998,7 +1997,7 @@ const Admin = forwardRef<HTMLDivElement>((_, _ref) => {
     "redeem-codes", "bkash-payments", "premium-users", "device-limits", "maintenance", "free-access",
     "settings", "comments", "analytics", "auto-import", "animesalt-manager",
     "telegram-post", "tg-url-changer", "live-support", "ui-themes", "hero-pinned",
-    "edge-router", "branding", "ai-config", "live-tv", "url-changer",
+    "edge-router", "branding", "ai-config", "url-changer",
     "link-checker", "video-servers", "unlock-duration", "email-service", "apk-dw",
     "egd-manager", "cf-manager", "fb-analytics", "adsterra", "domain-checker", "backdrop-ai",
     "security-center", "browser-access", "task-manager", "tg-download", "download-manager", "profile-shop", "global-chat", "payment-gateway", "player-watermark"
@@ -2869,7 +2868,7 @@ type MoviePartEditor = { partNumber: number; title?: string; link: string; link4
  // Only the sections listed below actually need the full webseries/movies
  // content index. Every other section (settings, analytics, egd-manager,
  // cf-manager, security-center, task-manager, adsterra, backdrop-ai,
- // apk-dw, live-tv, etc.) skips the Firebase index subscription entirely,
+ // apk-dw, etc.) skips the Firebase index subscription entirely,
  // eliminating the biggest source of admin-panel lag.
  useEffect(() => {
     const CONTENT_SECTIONS: Section[] = [
@@ -3354,7 +3353,6 @@ type MoviePartEditor = { partNumber: number; title?: string; link: string; link4
  "edge-router": "Edge Function Router",
  "branding": "UI+AD Branding",
  "ai-config": "AI Chat Config",
- "live-tv": "Live TV Channels",
  "url-changer": "URL Changer",
  "link-checker": "Link Checker",
  "tg-url-changer": "TG URL Changer",
@@ -5547,7 +5545,6 @@ ${tgBulkFooter}
  { section: "ai-config", icon: <MessageCircle size={16} />, label: "AI Config" },
  { section: "branding", icon: <Edit size={16} />, label: "UI+AD Branding" },
  { section: "player-watermark", icon: <Eye size={16} />, label: "Player Watermark" },
- { section: "live-tv", icon: <Activity size={16} />, label: "Live TV" },
  { section: "url-changer", icon: <Link size={16} />, label: "URL Changer" },
  { section: "link-checker", icon: <Search size={16} />, label: "Link Checker" },
  { section: "video-servers", icon: <Activity size={16} />, label: "Video Servers" },
@@ -9403,19 +9400,6 @@ ${tgBulkFooter}
  {activeSection === "branding" && (
  <BrandingSection glassCard={glassCard} inputClass={inputClass} btnPrimary={btnPrimary} />
  )}
-
-  {/* ==================== LIVE TV ==================== */}
-  {activeSection === "live-tv" && (
-    <LiveTvManager
-      glassCard={glassCard}
-      inputClass={inputClass}
-      btnPrimary={btnPrimary}
-      btnSecondary={btnSecondary}
-    />
-  )}
-
-
-
 
  {/* ==================== URL CHANGER ==================== */}
   {activeSection === "url-changer" && (

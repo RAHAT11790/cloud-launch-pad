@@ -19,7 +19,7 @@ import {
 } from "@/lib/customTasks";
 import { getLocalUserId } from "@/lib/unlockAccess";
 import { ensureGuestUser } from "@/lib/premiumAccess";
-import { firePopunderAd } from "@/lib/adsterraAds";
+import { firePopunderAd, getAdsterraConfig } from "@/lib/adsterraAds";
 import { liveSiteOrigin } from "@/lib/siteDomain";
 import InviteFriendCard from "@/components/InviteFriendCard";
 
@@ -37,7 +37,8 @@ const fmtCountdown = (ms: number) => {
 export default function DailyTasksPage() {
   const navigate = useNavigate();
   const branding = useBranding();
-  const { wallet: coinWallet } = usePremium();
+  const { wallet: coinWallet, isPremium, loaded } = usePremium();
+  useEffect(() => { void getAdsterraConfig(); }, []);
 
   const [state, setState] = useState<DailyTaskState>({});
   const [tick, setTick] = useState(0);
@@ -89,7 +90,7 @@ export default function DailyTasksPage() {
     // Fires the admin-configured one-click pop-under Adsterra ad on this
     // user gesture. Never redirects to our own domain — the helper only
     // opens real http(s) URLs and otherwise injects the ad script.
-    void firePopunderAd();
+    if (loaded && !isPremium) void firePopunderAd();
   };
 
   const handleClaim = async (task: TaskDef) => {

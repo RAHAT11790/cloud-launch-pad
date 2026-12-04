@@ -42,7 +42,7 @@ const BAIT_HTML = `
   <div id="ads" class="ads sponsored" style="width:120px;height:60px;display:block;">&nbsp;</div>
   <div class="pub_300x250 text-ad textAd text_ad ad-text sponsored-content"
        style="width:120px;height:60px;display:block;">&nbsp;</div>
-  <div id="AdContainer" class="popads adcash trafficjunky doubleclick-ad"
+  <div id="AdContainer" class="popads adsterra doubleclick-ad"
        style="width:120px;height:60px;display:block;">&nbsp;</div>
   <div class="adsbygoogle google-ad adslot_1 ad-unit sponsor-banner"
        style="width:120px;height:60px;display:block;">&nbsp;</div>

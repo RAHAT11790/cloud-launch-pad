@@ -1,287 +1,99 @@
 import { useEffect, useRef, useState } from "react";
 import { db, ref, onValue, set, update } from "@/lib/firebase";
+import { isHttpAdUrl } from "@/lib/adsterraAds";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import {
-  DEFAULT_COIN_ADS,
-  saveCoinAd,
-  subscribeCoinAds,
-  CoinAd,
-  DEFAULT_PREMIUM_SETTINGS,
-} from "@/lib/premiumAccess";
-import { Zap, Radio, LayoutGrid, Sparkles, Link2, Save } from "lucide-react";
+import { Clock, Link2, Loader2, Radio, Save, ShieldCheck, Zap } from "lucide-react";
 
-interface Props { glassCard: string; inputClass: string; btnPrimary: string; }
-
-type SlotDef = {
-  id: string;
-  name: string;
-  kind: CoinAd["kind"];
-  help: string;
-  icon: JSX.Element;
-  accent: string;
-};
-
-const FREE_PREMIUM_SLOTS: SlotDef[] = [
-  { id: "adsterra_popunder",     name: "One Click Popunder",   kind: "sdk",       accent: "from-amber-500/20 to-orange-500/5",   icon: <Zap className="w-3.5 h-3.5 text-amber-300" />,     help: "Counted earn-coin click. Direct URL or popunder script." },
-  { id: "adsterra_social_bar",   name: "Social Bar (Push)",    kind: "sdk",       accent: "from-fuchsia-500/20 to-purple-500/5", icon: <Radio className="w-3.5 h-3.5 text-fuchsia-300" />, help: "Adsterra Push/In-Page notifications come from Social Bar — no separate push slot." },
-  { id: "adsterra_banner_160",   name: "160×300 Banner",       kind: "sdk",       accent: "from-sky-500/20 to-blue-500/5",       icon: <LayoutGrid className="w-3.5 h-3.5 text-sky-300" />, help: "Renders on the Free Premium page." },
-  { id: "adsterra_native_banner",name: "Native Banner",        kind: "sdk",       accent: "from-emerald-500/20 to-teal-500/5",   icon: <Sparkles className="w-3.5 h-3.5 text-emerald-300" />, help: "Native banner invoke.js snippet." },
-  { id: "adsterra_smartlink",    name: "Smartlink (Preview)",  kind: "smartlink", accent: "from-pink-500/20 to-rose-500/5",      icon: <Link2 className="w-3.5 h-3.5 text-pink-300" />,    help: "Direct smartlink URL — first tap 'not counted' preview." },
-];
-
-// Warm-start cache — paints Adsterra config instantly on re-open.
+interface Props { glassCard: string; inputClass: string; btnPrimary: string }
+type Settings = { vpEnabled: boolean; popunder: string; directLink: string; socialLink: string; cooldownSec: number };
 const CACHE_KEY = "rs_admin_adsterra_cache_v1";
-type CacheShape = {
-  vpEnabled: boolean; popunder: string; directLink: string; socialLink: string; cooldownSec: number;
-};
-let adsterraCache: CacheShape | null = (() => {
-  try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch { return null; }
-})();
-const writeCache = (c: CacheShape) => {
-  adsterraCache = c;
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {}
-};
+const defaults: Settings = { vpEnabled: true, popunder: "", directLink: "", socialLink: "", cooldownSec: 50 };
+function initialSettings(): Settings {
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem(CACHE_KEY) || "{}") }; } catch { return defaults; }
+}
 
-const AdsterraConfig = ({ glassCard, inputClass, btnPrimary }: Props) => {
-  const [gateEnabled, setGateEnabled] = useState<boolean>(true);
+export default function AdsterraConfig(_props: Props) {
+  const [settings, setSettings] = useState(initialSettings);
+  const [gate, setGate] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [savingGate, setSavingGate] = useState(false);
-
-  const [vpEnabled, setVpEnabled] = useState<boolean>(adsterraCache?.vpEnabled ?? true);
-  const [popunder, setPopunder] = useState<string>(adsterraCache?.popunder ?? "");
-  const [directLink, setDirectLink] = useState<string>(adsterraCache?.directLink ?? "");
-  const [socialLink, setSocialLink] = useState<string>(adsterraCache?.socialLink ?? "");
-  const [cooldownSec, setCooldownSec] = useState<number>(adsterraCache?.cooldownSec ?? 50);
-  const [savingVp, setSavingVp] = useState(false);
-
-  const [coinAds, setCoinAds] = useState<Record<string, CoinAd>>({});
-  const [adWatchSeconds, setAdWatchSeconds] = useState<number>(15);
-  const [dailyAdCap, setDailyAdCap] = useState<number>(5);
-  const [savingFp, setSavingFp] = useState(false);
-
-  const typingRef = useRef(false);
-  const pendingRef = useRef<CacheShape | null>(null);
-  const markTyping = () => {
-    typingRef.current = true;
-    window.clearTimeout((markTyping as any)._t);
-    (markTyping as any)._t = window.setTimeout(() => {
-      typingRef.current = false;
-      const p = pendingRef.current;
-      if (p) {
-        pendingRef.current = null;
-        setVpEnabled(p.vpEnabled); setPopunder(p.popunder); setDirectLink(p.directLink);
-        setSocialLink(p.socialLink); setCooldownSec(p.cooldownSec);
-      }
-    }, 4000);
-  };
-
+  const dirty = useRef(false);
   useEffect(() => {
-    const u1 = onValue(ref(db, "settings/adsterra"), (snap) => {
+    const ads = onValue(ref(db, "settings/adsterra"), snap => {
       const v = snap.val() || {};
-      const cd = Number(v.refreshIntervalSec);
-      const snapshot: CacheShape = {
+      const gap = Number(v.refreshIntervalSec);
+      const next: Settings = {
         vpEnabled: v.enabled !== false,
         popunder: v.popunder || "",
         directLink: v.directLink || "",
         socialLink: v.streamLink || v.socialLink || v.pushNotification || "",
-        cooldownSec: Number.isFinite(cd) && cd >= 0 ? cd : 50,
+        cooldownSec: Number.isFinite(gap) && gap >= 10 ? gap : 50,
       };
-      writeCache(snapshot);
-      if (typingRef.current) {
-        pendingRef.current = snapshot;
-      } else {
-        setVpEnabled(snapshot.vpEnabled);
-        setPopunder(snapshot.popunder);
-        setDirectLink(snapshot.directLink);
-        setSocialLink(snapshot.socialLink);
-        setCooldownSec(snapshot.cooldownSec);
-      }
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch {}
+      if (!dirty.current) setSettings(next);
     });
-    const u2 = subscribeCoinAds((list) => {
-      const map: Record<string, CoinAd> = {};
-      FREE_PREMIUM_SLOTS.forEach((s) => {
-        const found = list.find((a) => a.id === s.id) || DEFAULT_COIN_ADS.find((a) => a.id === s.id);
-        map[s.id] = found || { id: s.id, name: s.name, url: "", enabled: true, kind: s.kind };
-      });
-      setCoinAds(map);
-    });
-    const u3 = onValue(ref(db, "settings/premium"), (snap) => {
-      const v = snap.val() || {};
-      setAdWatchSeconds(Number(v.adWatchSeconds) || DEFAULT_PREMIUM_SETTINGS.adWatchSeconds);
-      setDailyAdCap(Number(v.dailyAdCap) || DEFAULT_PREMIUM_SETTINGS.dailyAdCap);
-    });
-    const u4 = onValue(ref(db, "settings/adBlockGate/enabled"), (snap) => {
-      setGateEnabled(snap.val() !== false);
-    });
-    return () => { u1(); u2(); u3(); u4(); };
+    const blocker = onValue(ref(db, "settings/adBlockGate/enabled"), snap => setGate(snap.val() !== false));
+    return () => { ads(); blocker(); };
   }, []);
-
-  const saveVideoPlayer = async () => {
-    setSavingVp(true);
+  const edit = (patch: Partial<Settings>) => {
+    dirty.current = true;
+    setSettings(current => ({ ...current, ...patch }));
+  };
+  const save = async () => {
+    const direct = settings.directLink.trim();
+    if (direct && !isHttpAdUrl(direct)) { toast.error("Direct Link must be an HTTP or HTTPS URL, not a script."); return; }
+    setSaving(true);
     try {
-      const cd = Math.max(10, Math.min(3600, Number(cooldownSec) || 60));
-      await set(ref(db, "settings/adsterra"), {
-        enabled: vpEnabled,
-        popunder: popunder.trim(),
-        directLink: directLink.trim(),
-        streamLink: socialLink.trim(),
-        socialLink: socialLink.trim(),
-        pushNotification: socialLink.trim(),
-        socialBar: socialLink.trim(),
-        minGapSec: cd,
-        refreshIntervalSec: cd,
+      const gap = Math.max(10, Math.min(3600, Number(settings.cooldownSec) || 50));
+      await update(ref(db, "settings/adsterra"), {
+        enabled: settings.vpEnabled, popunder: settings.popunder.trim(), directLink: direct,
+        streamLink: settings.socialLink.trim(), socialLink: settings.socialLink.trim(),
+        pushNotification: settings.socialLink.trim(), socialBar: settings.socialLink.trim(),
+        minGapSec: gap, refreshIntervalSec: gap,
       });
+      dirty.current = false;
+      setSettings(current => ({ ...current, cooldownSec: gap }));
       toast.success("Video Player ads saved");
-    } catch { toast.error("Save failed"); }
-    setSavingVp(false);
+    } catch { toast.error("Save failed — your changes have not been saved."); }
+    finally { setSaving(false); }
   };
-
-  const saveFreePremium = async () => {
-    setSavingFp(true);
-    try {
-      for (const slot of FREE_PREMIUM_SLOTS) {
-        const cur = coinAds[slot.id];
-        await saveCoinAd({
-          id: slot.id,
-          name: slot.name,
-          url: (cur?.url || "").trim(),
-          enabled: cur?.enabled !== false,
-          kind: slot.kind,
-        });
-      }
-      await update(ref(db, "settings/premium"), {
-        adWatchSeconds: Math.max(5, Math.min(120, Number(adWatchSeconds) || 15)),
-        dailyAdCap: Math.max(1, Math.min(50, Number(dailyAdCap) || 5)),
-      });
-      toast.success("Free Premium ads saved");
-    } catch { toast.error("Save failed"); }
-    setSavingFp(false);
+  const toggleGate = async (next: boolean) => {
+    setSavingGate(true);
+    try { await set(ref(db, "settings/adBlockGate/enabled"), next); setGate(next); toast.success(next ? "Ad-blocker detection ON" : "Ad-blocker detection OFF"); }
+    catch { toast.error("Save failed"); }
+    finally { setSavingGate(false); }
   };
-
-  const updateSlot = (id: string, patch: Partial<CoinAd>) => {
-    setCoinAds((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } as CoinAd }));
-  };
-
-  const codeArea =
-    "w-full min-w-0 rounded-lg bg-black/60 border border-white/10 px-2.5 py-2 " +
-    "font-mono text-[11px] leading-relaxed text-emerald-100/90 " +
-    "placeholder:text-white/25 focus:outline-none focus:ring-1 focus:ring-fuchsia-400/40 " +
-    "resize-y break-all whitespace-pre-wrap overflow-auto";
-
+  const fields = [
+    { key: "popunder" as const, name: "One-Click Popunder", Icon: Zap, placeholder: 'https://… or <script src="https://…"></script>', rows: 3 },
+    { key: "directLink" as const, name: "Direct Link / Smartlink", Icon: Link2, placeholder: "https://…", rows: 2 },
+    { key: "socialLink" as const, name: "Social Bar / In-Page Push", Icon: Radio, placeholder: '<script src="https://…"></script>', rows: 3 },
+  ];
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Ad-Blocker Detection master switch */}
-      <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#2a0f16]/70 to-black/40 p-4 space-y-3 min-w-0 overflow-hidden">
-        <header className="flex items-start justify-between gap-3 min-w-0">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-400/25 flex items-center justify-center">🛡️</span>
-              <h3 className="text-sm font-bold text-white truncate">Ad-Blocker Detection</h3>
-            </div>
-            <p className="text-[11px] text-white/50 mt-1">
-              ON = users with an ad blocker / filtering DNS / VPN are stopped at the gate page.
-              OFF = nobody is checked or blocked, everyone browses freely.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={savingGate}
-            onClick={async () => {
-              const next = !gateEnabled;
-              setGateEnabled(next);
-              setSavingGate(true);
-              try {
-                await set(ref(db, "settings/adBlockGate/enabled"), next);
-                toast.success(next ? "Ad-blocker detection ON" : "Ad-blocker detection OFF — nobody is blocked");
-              } catch {
-                setGateEnabled(!next);
-                toast.error("Save failed");
-              }
-              setSavingGate(false);
-            }}
-            className={`shrink-0 h-8 px-3 rounded-full text-[11px] font-bold border transition-all ${
-              gateEnabled
-                ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200"
-                : "bg-white/5 border-white/15 text-white/60"
-            }`}
-          >
-            {savingGate ? "Saving…" : gateEnabled ? "ON" : "OFF"}
-          </button>
-        </header>
+    <div className="dark min-w-0 space-y-6 text-foreground">
+      <section className="flex items-center justify-between gap-4 border-y border-border py-4">
+        <label htmlFor="ad-blocker-switch" className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" /> Ad-Blocker Detection</label>
+        <Switch id="ad-blocker-switch" checked={gate} disabled={savingGate} onCheckedChange={toggleGate} />
       </section>
-
-
-      {/* Video Player Ads */}
-      <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1a0f2e]/70 to-black/40 p-4 space-y-4 min-w-0 overflow-hidden">
-        <header className="flex items-start justify-between gap-3 min-w-0">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/25 flex items-center justify-center">🎬</span>
-              <h3 className="text-sm font-bold text-white truncate">Video Player Ads</h3>
-            </div>
-            <p className="text-[11px] text-white/50 mt-1">Only user-click gated — Popunder + Social/Push.</p>
-          </div>
-          <label className="inline-flex items-center gap-2 text-[11px] text-white/80 shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
-            <input type="checkbox" className="accent-fuchsia-500" checked={vpEnabled} onChange={(e) => { markTyping(); setVpEnabled(e.target.checked); }} />
-            {vpEnabled ? "Enabled" : "Off"}
-          </label>
+      <section className="min-w-0 space-y-4">
+        <header className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold">Video Player Ads</h3>
+          <Switch aria-label="Video Player Ads" checked={settings.vpEnabled} onCheckedChange={next => edit({ vpEnabled: next })} />
         </header>
-
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2">
-            <Zap className="w-3.5 h-3.5 text-amber-300" />
-            <span className="text-[11px] font-semibold text-white/85">One-Click Popunder</span>
-            <span className="text-[10px] text-white/40">click-gated</span>
+        {fields.map(({ key, name, Icon, placeholder, rows }) => (
+          <div key={key} className="min-w-0 space-y-2">
+            <label htmlFor={`ad-${key}`} className="flex items-center gap-2 text-xs font-medium"><Icon className="h-4 w-4 text-primary" />{name}</label>
+            <Textarea id={`ad-${key}`} value={settings[key]} onChange={e => edit({ [key]: e.target.value })} rows={rows} placeholder={placeholder} spellCheck={false} className="resize-y break-all font-mono text-xs leading-relaxed" />
           </div>
-          <textarea value={popunder} onChange={(e) => { markTyping(); setPopunder(e.target.value); }} rows={3}
-            className={codeArea}
-            placeholder='https://... or <script src="https://.../popunder.js"></script>' />
+        ))}
+        <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
+          <label htmlFor="ad-gap" className="flex items-center gap-2 text-xs font-medium"><Clock className="h-4 w-4 text-primary" /> Ad Cool-down (seconds)</label>
+          <input id="ad-gap" type="number" min={10} max={3600} value={settings.cooldownSec} onChange={e => edit({ cooldownSec: Number(e.target.value) })} className="h-10 w-24 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </div>
-
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2">
-            <Link2 className="w-3.5 h-3.5 text-pink-300" />
-            <span className="text-[11px] font-semibold text-white/85">Direct Link (Anti-AdBlock backup)</span>
-          </div>
-          <textarea value={directLink} onChange={(e) => { markTyping(); setDirectLink(e.target.value); }} rows={2}
-            className={codeArea}
-            placeholder="https://valuationappeared.com/xxxxx?key=..." />
-          <p className="text-[10px] text-white/45">Used when the popunder script is blocked or already capped — keeps ads running all session.</p>
-        </div>
-
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2">
-            <Radio className="w-3.5 h-3.5 text-fuchsia-300" />
-            <span className="text-[11px] font-semibold text-white/85">Social Bar / In-Page Push</span>
-          </div>
-          <textarea value={socialLink} onChange={(e) => { markTyping(); setSocialLink(e.target.value); }} rows={3}
-            className={codeArea}
-            placeholder='https://... or <script src="https://.../social-bar.js"></script>' />
-          <p className="text-[10px] text-white/45">Adsterra push notifications ship from the Social Bar placement.</p>
-        </div>
-
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2">
-            <Zap className="w-3.5 h-3.5 text-emerald-300" />
-            <span className="text-[11px] font-semibold text-white/85">Ad Cool-down (seconds)</span>
-          </div>
-          <input type="number" min={10} max={3600} value={cooldownSec}
-            onChange={(e) => { markTyping(); setCooldownSec(Number(e.target.value)); }}
-            className={inputClass} />
-          <p className="text-[10px] text-white/45">
-            Minimum gap between two player ads. 60 = one ad per minute, all session long (new users get 1.5× this gap).
-          </p>
-        </div>
-
-
-        <button onClick={saveVideoPlayer} disabled={savingVp}
-          className={btnPrimary + " w-full inline-flex items-center justify-center gap-1.5"}>
-          <Save className="w-3.5 h-3.5" />
-          {savingVp ? "Saving..." : "Save Video Player Ads"}
-        </button>
+        <Button onClick={save} disabled={saving} className="w-full">{saving ? <Loader2 className="animate-spin" /> : <Save />} {saving ? "Saving…" : "Save Video Player Ads"}</Button>
       </section>
-
     </div>
   );
-};
-
-export default AdsterraConfig;
+}

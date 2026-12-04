@@ -9,7 +9,6 @@
 
 import videoProxySrc    from "../../cloudflare-workers/video-proxy.js?raw";
 
-import liveTvProxySrc   from "../../cloudflare-workers/live-tv-proxy.js?raw";
 import videoDownloadSrc from "../../cloudflare-workers/video-download.js?raw";
 import fileRenameSrc from "../../cloudflare-workers/file-rename.js?raw";
 import apkDownloadSrc   from "../../cloudflare-workers/apk-download.js?raw";
@@ -71,7 +70,6 @@ export const CF_WORKER_LIBRARY: CfLibraryEntry[] = [
 
   entry("ad-shield",       "Ad Shield",       "🛡️ ANTI-ADBLOCK GATEWAY (Cloudflare build) — relays ad scripts/assets through YOUR worker domain (/s, /t) so DNS blockers and filter lists have nothing to match, plus /probe, /px and the /check reachability oracle used by the home-page Ad-Blocker Gate. Deploy and paste the URL into EGD Router → ad-shield.", adShieldSrc, [], { isNew: true, badgeText: "AD SHIELD · NEW", badgeTone: "amber" }),
   entry("anime-search-bot","Anime Asset Bot", "🤖 Telegram bot: search any anime → returns backdrop, poster, title-logo URL & title (TMDB). Ultra-professional 🪄 Remove BG per-image (HD transparent PNG, semi-transparent hair edges, auto-crop — powered by remove.bg). Auto-registers webhook on first visit. Secrets: TELEGRAM_BOT_TOKEN + REMOVE_BG_API_KEY.", animeSearchBotSrc, ["TELEGRAM_BOT_TOKEN", "REMOVE_BG_API_KEY"]),
-  entry("live-tv-proxy",   "Live TV Proxy",   "Dedicated HLS proxy for Live TV — isolates streaming bandwidth from the main video proxy.", liveTvProxySrc),
   entry("video-download",  "Video Download",  "Hardened attachment-mode download proxy with retries and clean headers.", videoDownloadSrc),
   entry("verify-admin-pin","Verify Admin PIN","Server-side admin PIN verifier. Set ADMIN_PIN secret in this Worker to control the admin panel PIN privately.", verifyAdminPinSrc, ["ADMIN_PIN"]),
   entry("apk-download",    "APK Download",    "Serves the user APK from a private origin with correct MIME + range support. Requires APK_URL secret.", apkDownloadSrc, ["APK_URL"]),

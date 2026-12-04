@@ -561,7 +561,6 @@ import LoginPage from "@/components/LoginPage";
 import { useFirebaseData } from "@/hooks/useFirebaseData";
 import LiveSupportChat from "@/components/LiveSupportChat";
 import LoadingDetailsOverlay from "@/components/LoadingDetailsOverlay";
-import LiveTvPage from "@/components/LiveTvPage";
 import CommunityChat from "@/components/CommunityChat";
 import { initializeUiTheme } from "@/lib/uiTheme";
 import { useBranding } from "@/hooks/useBranding";
@@ -835,7 +834,7 @@ const writeCachedAnDetails = (id: string, data: AnimeItem) => {
   try { localStorage.setItem(anDetailsCacheKey(id), JSON.stringify({ ts: Date.now(), data })); } catch {}
 };
 import { db, ref, set, onValue, get } from "@/lib/firebase";
-import { useLiveTvEnabled, mainPagesFor } from "@/lib/liveTvToggle";
+import { MAIN_PAGES, type MainPage } from "@/lib/mainNavigation";
 import type { AnimeItem } from "@/data/animeData";
 import { toast } from "sonner";
 // FCM removed — push notifications no longer used
@@ -852,9 +851,7 @@ const isShortenerEnabled = async (): Promise<boolean> => {
   } catch { return true; }
 };
 
-type MainPage = "home" | "series" | "livetv" | "movies" | "chat";
-
-const MAIN_PAGE_ORDER: MainPage[] = ["home", "series", "livetv", "movies", "chat"];
+const MAIN_PAGE_ORDER: readonly MainPage[] = MAIN_PAGES;
 const TAB_GRID_INITIAL_COUNT = 48;
 const TAB_GRID_BATCH_COUNT = 48;
 const HOME_CATEGORY_GRID_LIMIT = 60;
@@ -864,14 +861,12 @@ const HOME_CATEGORY_GRID_LIMIT = 60;
 const MAIN_PAGE_PATH: Record<MainPage, string> = {
   home: "/",
   series: "/series",
-  livetv: "/live-tv",
   movies: "/movies",
   chat: "/chat",
 };
 const pathToMainPage = (path: string): MainPage | null => {
   if (path === "/" || path === "") return "home";
   if (path === "/series" || path.startsWith("/series/")) return "series";
-  if (path === "/live-tv" || path.startsWith("/live-tv/")) return "livetv";
   if (path === "/movies" || path.startsWith("/movies/")) return "movies";
   if (path === "/chat") return "chat";
   return null;
@@ -1290,7 +1285,7 @@ const Index = () => {
 
   const [activePage, setActivePage] = useState<MainPage>(() => {
     // Priority: URL path → sessionStorage → "home". This makes /series, /movies,
-    // /live-tv real routes — refresh, share, browser-back all work correctly.
+    // real routes — refresh, share, browser-back all work correctly.
     try {
       const fromPath = pathToMainPage(window.location.pathname);
       if (fromPath) return fromPath;
@@ -1300,7 +1295,7 @@ const Index = () => {
       return "home";
     }
   });
-  const pageScrollPositions = useRef<Record<MainPage, number>>({ home: 0, series: 0, livetv: 0, movies: 0, chat: 0 });
+  const pageScrollPositions = useRef<Record<MainPage, number>>({ home: 0, series: 0, movies: 0, chat: 0 });
   const [tabGridVisibleCount, setTabGridVisibleCount] = useState<Record<"series" | "movies", number>>({
     series: TAB_GRID_INITIAL_COUNT,
     movies: TAB_GRID_INITIAL_COUNT,
@@ -1698,7 +1693,7 @@ const Index = () => {
     if (saltPlayerState) return "saltPlayer";
     if (selectedAnime) return "details";
     if (showProfile) return "profile";
-    if (activePage === "series" || activePage === "movies" || activePage === "livetv") return activePage;
+    if (activePage === "series" || activePage === "movies") return activePage;
     return "home";
   }, [playerState, saltPlayerState, selectedAnime, showProfile, activePage]);
 
@@ -1707,7 +1702,7 @@ const Index = () => {
     try {
       const layer = sessionStorage.getItem("rs_uiLayer");
       if (layer === "profile") setShowProfile(true);
-      if (layer === "series" || layer === "movies" || layer === "livetv") setActivePage(layer);
+      if (layer === "series" || layer === "movies") setActivePage(layer);
     } catch {}
   }, []);
 
@@ -1717,7 +1712,7 @@ const Index = () => {
     if (layer === "saltPlayer") { stopAllPlayback(); setSaltPlayerState(null); return true; }
     if (layer === "details") { setSelectedAnime(null); return true; }
     if (layer === "profile") { setShowProfile(false); return true; }
-    if (layer === "series" || layer === "movies" || layer === "livetv") {
+    if (layer === "series" || layer === "movies") {
       setVisualPage("home");
       setActivePage("home");
       return true;
@@ -3325,8 +3320,7 @@ const Index = () => {
   // while the old one fades out (transform/opacity only — no jump, no flash,
   // and the pages in between are never touched).
   const [visualPage, setVisualPage] = useState<MainPage>(activePage);
-  const liveTvOn = useLiveTvEnabled();
-  const pageOrder = useMemo(() => mainPagesFor(liveTvOn), [liveTvOn]);
+  const pageOrder = MAIN_PAGES;
 
   // Keep-alive set: once a tab is visited it stays mounted so revisits are instant.
   const [mountedPages, setMountedPages] = useState<Set<MainPage>>(() => new Set([activePage]));
@@ -3352,7 +3346,7 @@ const Index = () => {
   }, [pageFx.key, pageFx.from]);
 
   const continueRowRef = useRef<HTMLDivElement>(null);
-  const pageContainerRefs = useRef<Record<MainPage, HTMLDivElement | null>>({ home: null, series: null, livetv: null, movies: null, chat: null });
+  const pageContainerRefs = useRef<Record<MainPage, HTMLDivElement | null>>({ home: null, series: null, movies: null, chat: null });
 
   const restorePageScroll = useCallback((_page: MainPage) => {
     // Each page has its own scroll container now — no need to restore window scroll
@@ -3407,16 +3401,6 @@ const Index = () => {
       setVisualPage(fromPath);
     }
   }, [pathname, isRoutedOverlay, activePage]);
-
-  // Live TV switched off by admin → the page disappears; send viewers home.
-  useEffect(() => {
-    if (liveTvOn) return;
-    if (activePage === "livetv" || visualPage === "livetv") {
-      setActivePage("home");
-      setVisualPage("home");
-    }
-    if (pathname === "/live-tv" || pathname.startsWith("/live-tv/")) navigate("/", { replace: true });
-  }, [liveTvOn, activePage, visualPage, pathname, navigate]);
 
   // /profile is a real route — keep the profile overlay in sync with the URL.
   useEffect(() => {
@@ -3875,7 +3859,6 @@ const Index = () => {
             >
               {shouldRender && page === "home" && getPageContent_home()}
               {shouldRender && page === "series" && getPageContent_series()}
-              {shouldRender && page === "livetv" && <LiveTvPage isActive={activePage === "livetv"} onExitPlayer={() => navigate("/")} />}
               {shouldRender && page === "movies" && getPageContent_movies()}
             </div>
           );

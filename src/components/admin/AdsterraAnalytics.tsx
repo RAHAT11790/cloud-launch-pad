@@ -1,3 +1,4 @@
+import { completedDayDrop } from "@/lib/adStatsHealth";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getEdgeFunctionUrl } from "@/lib/edgeFunctionRouter";
 import { markRouteDead, isDeadStatus } from "@/lib/routeHealth";
@@ -61,7 +62,7 @@ const AdsterraAnalytics = () => {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
-  const days = RANGES.find((r) => r.key === rangeKey)!.days;
+  const days = RANGES.find((r) => r.key === rangeKey)?.days ?? 6;
   const start = fmtDate(shiftDays(days));
   const finish = fmtDate(new Date());
   const prevStart = fmtDate(shiftDays(days * 2 + 1));
@@ -121,7 +122,7 @@ const AdsterraAnalytics = () => {
   const placements = useMemo(() => {
     return (data?.byPlacement ?? [])
       .map((r) => ({
-        id: r.placement!, name: placementName(r.placement),
+        id: r.placement, name: placementName(r.placement),
         impression: Number(r.impression) || 0, clicks: Number(r.clicks) || 0,
         revenue: Number(r.revenue) || 0,
         ctr: Number(r.impression) ? ((Number(r.clicks) || 0) / Number(r.impression)) * 100 : 0,
@@ -228,18 +229,16 @@ const AdsterraAnalytics = () => {
       });
     }
 
-    // 6. Day-over-day collapse
-    if (daily.length >= 2) {
-      const last = daily[daily.length - 1], before = daily[daily.length - 2];
-      if (before.impression > 100 && last.impression < before.impression * 0.5) {
-        out.push({
-          level: "critical",
-          title: "Impressions dropped more than 50% versus yesterday",
-          metric: `${num(before.impression)} → ${num(last.impression)}`,
-          detail: "A sudden collapse almost always means the ad script stopped loading (deploy change, domain lock, wrong placement key) rather than a traffic drop.",
-          fix: "Verify the site is still reachable at the domain registered in Adsterra and that the ad scripts survived the latest deploy. Today's figures may also still be partially aggregated.",
-        });
-      }
+    // Today's partial traffic must never be compared with a full day.
+    const drop = completedDayDrop(daily, finish);
+    if (drop) {
+      out.push({
+        level: "warn",
+        title: "Impressions fell more than 50% between completed days",
+        metric: `${drop.before.date}: ${num(drop.before.impression)} → ${drop.last.date}: ${num(drop.last.impression)}`,
+        detail: "These are completed UTC days. A drop can reflect traffic, placement delivery, filtering or provider reporting; it does not by itself prove an API or script error.",
+        fix: "Compare visits for the same dates and check the saved placement on its intended screen.",
+      });
     }
 
     if (!out.length) {
@@ -250,7 +249,7 @@ const AdsterraAnalytics = () => {
       });
     }
     return out;
-  }, [data, placements, countries, daily, placementName]);
+  }, [data, placements, countries, daily, placementName, finish]);
 
   /* ---------------- UI ---------------- */
   const delta = (cur: number, old: number) => (old > 0 ? ((cur - old) / old) * 100 : cur > 0 ? 100 : 0);

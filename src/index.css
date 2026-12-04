@@ -671,8 +671,6 @@ div[style*="z-index: 2147483647"],
     inset: 0;
     background: radial-gradient(ellipse at center, hsl(0 0% 0% / 0.25) 0%, hsl(0 0% 0% / 0.62) 100%);
   }
-  /* Live TV logo / single poster: show it whole on dark instead of cropping it */
-  .player-load-backdrop.is-contain img { object-fit: contain; padding: 14%; }
   .player-load-backdrop.is-gone { opacity: 0; }
   .player-load-backdrop.is-gone img { animation: none; }
   @keyframes p3d-backdrop-zoom {
@@ -3830,14 +3828,6 @@ html[data-route="/admin"] body, html[data-route="/admin"] body * {
     gap: 18px !important;
   }
   main.pg-host .grid .poster-hover { min-width: 0 !important; max-width: none !important; width: 100% !important; }
-
-  /* ---------- LIVE TV — grid instead of stacked list ---------- */
-  main.pg-host .space-y-3:has(> div[class*="aspect-video"]) {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
-    gap: 20px !important;
-  }
-  main.pg-host .space-y-3:has(> div[class*="aspect-video"]) > * { margin-top: 0 !important; }
 
   /* ---------- VIDEO PLAYER: video + details left, episodes & picks right ---------- */
   .rs-video-player-root[data-player-fs="off"] > .rs-player-layout {

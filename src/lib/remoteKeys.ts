@@ -14,8 +14,7 @@ export type RemoteAction =
   | "chUp"
   | "chDown"
   | "back"
-  | "fullscreen"
-  | "digit";
+  | "fullscreen";
 
 export interface RemoteKeyInput {
   key: string;
@@ -25,8 +24,6 @@ export interface RemoteKeyInput {
 export interface RemoteKeyContext {
   /** Focus sits on a visible button/link/list item that should get the key itself. */
   onControl: boolean;
-  /** The player has a channel list (Live TV) — Up/Down zap channels like a TV. */
-  hasChannels: boolean;
   /** TV focus navigation is active and the controls are visible: Up/Down move focus instead. */
   arrowsNavigate: boolean;
 }
@@ -119,12 +116,11 @@ export function remoteActionFor(input: RemoteKeyInput, ctx: RemoteKeyContext): R
       return "seekFwd";
     case "ArrowUp":
       if (ctx.arrowsNavigate) return null;
-      return ctx.hasChannels ? "chUp" : "volUp";
+      return "volUp";
     case "ArrowDown":
       if (ctx.arrowsNavigate) return null;
-      return ctx.hasChannels ? "chDown" : "volDown";
+      return "volDown";
     default:
-      if (ctx.hasChannels && /^[0-9]$/.test(key)) return "digit";
       return null;
   }
 }
@@ -137,13 +133,6 @@ export function stepIndex(length: number, current: number, dir: 1 | -1, wrap: bo
   if (next >= 0 && next < length) return next;
   if (!wrap || length < 2) return null;
   return (next + length) % length;
-}
-
-/** Channel number typed on the remote → list position, or null when out of range. */
-export function channelIndexFromDigits(digits: string, length: number): number | null {
-  const n = Number.parseInt(digits, 10);
-  if (!Number.isFinite(n) || n < 1 || n > length) return null;
-  return n - 1;
 }
 
 const REMOTE_VOLUME_STEP = 10;

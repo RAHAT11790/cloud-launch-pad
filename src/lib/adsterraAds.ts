@@ -171,6 +171,29 @@ function noteConfigGap(cfg: AdsterraConfig) {
   rememberAdGap(cfg.refreshIntervalSec || 60);
 }
 
+/** Warm only the saved providers' connections, without fetching or firing any ad. */
+function warmAdConnections(cfg: AdsterraConfig) {
+  if (typeof document === "undefined" || !cfg.enabled) return;
+  const urls = [cfg.directLink];
+  for (const snippet of [cfg.popunder, cfg.streamLink]) {
+    if (isHttpAdUrl(snippet)) urls.push(snippet);
+    else {
+      const parsed = document.createElement("div"); parsed.innerHTML = snippet;
+      parsed.querySelectorAll("script[src]").forEach(script => urls.push(script.getAttribute("src") || ""));
+    }
+  }
+  for (const raw of urls) {
+    try {
+      const url = new URL(raw, location.href);
+      if (url.protocol !== "https:" || url.origin === location.origin) continue;
+      if (document.head.querySelector(`link[data-adsterra-connection][href="${url.origin}"]`)) continue;
+      const link = document.createElement("link");
+      link.rel = "preconnect"; link.href = url.origin; link.crossOrigin = "anonymous";
+      link.dataset.adsterraConnection = "true"; link.dataset.adsterraOwned = "true";
+      document.head.appendChild(link);
+    } catch { /* malformed/empty saved fields are never network requests */ }
+  }
+}
 
 export async function getAdsterraConfig(): Promise<AdsterraConfig> {
   if (cached) return cached;
@@ -182,9 +205,11 @@ export async function getAdsterraConfig(): Promise<AdsterraConfig> {
     } catch {
       cached = { ...DEFAULT };
     }
-    noteConfigGap(cached!);
+    const config = cached || { ...DEFAULT };
+    noteConfigGap(config);
+    warmAdConnections(config);
     cachedPromise = null;
-    return cached!;
+    return config;
   })();
   return cachedPromise;
 }
@@ -193,6 +218,7 @@ export function subscribeAdsterraConfig(cb: (c: AdsterraConfig) => void) {
   return onValue(ref(db, "settings/adsterra"), (snap) => {
     cached = normalize(snap.val());
     noteConfigGap(cached);
+    warmAdConnections(cached);
     cb(cached);
   });
 }
@@ -318,28 +344,52 @@ function installPopunderThrottle() {
         urlStr.startsWith("/") ||
         urlStr.startsWith("mailto:") ||
         urlStr.startsWith("tel:") ||
+        /^https?:\/\/(?:t\.me|telegram\.me)(?:\/|$)/i.test(urlStr) ||
         urlStr.startsWith(location.origin);
       // Ad-free zones (Global Chat): no sponsor tab may open from any tag.
       if (!isAppUrl && (window.__adsNoAdZone || 0) > 0) return null;
       if (!isAppUrl && window.__adsterraPlayerScopeActive) {
+        let previousLock: string | null = null;
+        try { previousLock = localStorage.getItem(AD_FIRE_LOCK_KEY); } catch {}
+        const previousLast = window.__adsterraLastPopAt;
         if (!reserveAdFire()) return null;
-        noteRealOpen();
-        clearTagCap();
+        const opened = origOpen(url, target, features);
+        if (opened) { noteRealOpen(); clearTagCap(); }
+        else {
+          try { if (previousLock === null) localStorage.removeItem(AD_FIRE_LOCK_KEY); else localStorage.setItem(AD_FIRE_LOCK_KEY, previousLock); } catch {}
+          window.__adsterraLastPopAt = previousLast;
+        }
+        return opened;
       }
     } catch {}
     return origOpen(url as any, target as any, features as any);
   } as typeof window.open;
 }
 
-function triggerPopunderUrl(url: string) {
-  if (typeof window === "undefined") return;
-  const clean = String(url || "").trim();
-  if (!clean) return;
+export function isHttpAdUrl(value: string): boolean {
+  try { const u = new URL(value.trim()); return ["https:", "http:"].includes(u.protocol) && !u.username && !u.password && !/[<>\s]/.test(value.trim()); } catch { return false; }
+}
+
+/** Open inside the gesture, detach the opener before navigating, and count only a real tab. */
+function openSponsor(url: string): boolean {
+  if (!isHttpAdUrl(url) || inNoAdZone()) return false;
+  let oldLock: string | null = null;
+  try { oldLock = localStorage.getItem(AD_FIRE_LOCK_KEY); } catch {}
+  const oldLast = window.__adsterraLastPopAt;
+  if (!reserveAdFire()) return false;
   try {
-    window.__adsterraLastPopAt = Date.now();
     const opener = window.__adsterraOpenOriginal || window.open;
-    opener?.(clean, "_blank", "noopener,noreferrer");
-  } catch {}
+    const tab = opener.call(window, "about:blank", "_blank");
+    if (tab) {
+      tab.opener = null;
+      tab.location.replace(url.trim());
+      noteRealOpen();
+      return true;
+    }
+  } catch { /* blocked tabs never count as shown */ }
+  try { if (oldLock === null) localStorage.removeItem(AD_FIRE_LOCK_KEY); else localStorage.setItem(AD_FIRE_LOCK_KEY, oldLock); } catch {}
+  window.__adsterraLastPopAt = oldLast;
+  return false;
 }
 
 function startObserver() {
@@ -347,7 +397,8 @@ function startObserver() {
 
   if (window.__adsterraObserver) return;
   if (!window.__adsterraTrackedNodes) window.__adsterraTrackedNodes = new Set();
-  const tracked = window.__adsterraTrackedNodes!;
+  const tracked = window.__adsterraTrackedNodes;
+  if (!tracked) return;
   const obs = new MutationObserver((mutations) => {
     if (!window.__adsterraPlayerScopeActive) return;
     for (const m of mutations) {
@@ -424,13 +475,13 @@ function clearRefreshTimer() {
   }
 }
 
-function injectSnippet(snippet: string, container: HTMLElement) {
-  const trimmed = (snippet || "").trim();
+function injectSnippet(snippet: string, container: HTMLElement, urlIsScript = false) {
+  let trimmed = (snippet || "").trim();
   if (!trimmed) return [] as Promise<void>[];
 
   if (/^https?:\/\//i.test(trimmed) && !trimmed.includes("<")) {
-    triggerPopunderUrl(trimmed);
-    return [] as Promise<void>[];
+    if (!urlIsScript) return [] as Promise<void>[];
+    trimmed = `<script src="${trimmed}"></script>`;
   }
 
   const tmp = document.createElement("div");
@@ -500,13 +551,13 @@ async function injectOnce(cfg: AdsterraConfig) {
   // Re-injecting it on every cycle is what made it fire "second by second".
   if (!(window as any).__adsterraSocialDone) {
     (window as any).__adsterraSocialDone = true;
-    pending.push(...injectSnippet(cfg.streamLink, container));
+    pending.push(...injectSnippet(cfg.streamLink, container, true));
   }
   // A popunder tag registers document-level click listeners. Re-injecting the
   // same tag every cycle stacks those listeners and makes one tap open many
   // ads. Mount it exactly once per page session and let the network's own tag
   // handle subsequent eligible clicks/frequency capping.
-  if (!window.__adsterraPopunderMounted) {
+  if (!window.__adsterraPopunderMounted && cfg.popunder.trim() && !isHttpAdUrl(cfg.popunder)) {
     window.__adsterraPopunderMounted = true;
     pending.push(...injectSnippet(cfg.popunder, container));
   }
@@ -612,7 +663,7 @@ async function loadAdsterraSlots(): Promise<boolean> {
   if (window.__adsterraPremium) return false;
 
   const cfg = await getAdsterraConfig();
-  if (!cfg.enabled || !cfg.popunder.trim()) return false;
+  if (!cfg.enabled || (!cfg.popunder.trim() && !cfg.streamLink.trim())) return false;
   if (window.__adsterraPopunderMounted) return false;
   const json = JSON.stringify(cfg);
 
@@ -651,43 +702,28 @@ export async function preloadAdTags(): Promise<boolean> {
  * Never calls window.open() with a non-URL string.
  */
 export async function firePopunderAd(): Promise<boolean> {
-  if (typeof window === "undefined" || inNoAdZone()) return false;
-  try {
-    const cfg = await getAdsterraConfig();
-    if (!cfg.enabled) return false;
-    const snippet = (cfg.popunder || "").trim();
-    if (!snippet) return false;
-    const isDirectUrl = /^https?:\/\/\S+$/i.test(snippet) && !snippet.includes("<");
-    if (!isDirectUrl && window.__adsterraPopunderMounted) return false;
-    if (!reserveAdFire()) return false;
-
-    if (isDirectUrl) {
-      const opener = window.__adsterraOpenOriginal || window.open;
-      opener?.(snippet, "_blank", "noopener,noreferrer");
-      return true;
-    }
-
-    window.__adsterraPopunderMounted = true;
-    const tmp = document.createElement("div");
-    tmp.innerHTML = snippet;
-    Array.from(tmp.childNodes).forEach((node) => {
-      if (node.nodeType === 1 && (node as Element).tagName === "SCRIPT") {
-        const old = node as HTMLScriptElement;
-        const s = document.createElement("script");
-        Array.from(old.attributes).forEach((a) => s.setAttribute(a.name, a.value));
-        if (old.textContent) s.textContent = old.textContent;
-        if (s.src) s.async = true;
-        document.body.appendChild(s);
-      } else {
-        document.body.appendChild(node);
-      }
-    });
-    return true;
-  } catch {
-    return false;
+  if (typeof window === "undefined" || inNoAdZone() || window.__adsterraPremium) return false;
+  // Warm this config on page mount so the real click never waits for Firebase.
+  const cfg = cached;
+  if (!cfg) { void getAdsterraConfig(); return false; }
+  if (!cfg.enabled) return false;
+  const script = cfg.popunder.trim();
+  const direct = isHttpAdUrl(script) ? script : cfg.directLink.trim();
+  if (isHttpAdUrl(direct)) return openSponsor(direct);
+  if (!script) return false;
+  // A provider hook already mounted in the player can consume this same click.
+  if (window.__adsterraPopunderMounted) {
+    const askedAt = Date.now();
+    window.__adsterraTagAskedAt = askedAt;
+    await new Promise(resolve => window.setTimeout(resolve, TAG_VERIFY_MS));
+    return tagOpenedSince(askedAt);
   }
+  // No fallback URL exists: prepare the real tag for a later gesture, never claim an impression.
+  const container = ensureContainer();
+  window.__adsterraPopunderMounted = true;
+  await Promise.allSettled(injectSnippet(script, container));
+  return false;
 }
-
 
 /** What one release did: opened the Direct Link, handed the click to the
  *  pop-under tag (must be verified), only mounted the tag, or nothing. */
@@ -712,8 +748,8 @@ export async function releaseAd(): Promise<AdRelease> {
   const cfg = cached || (await getAdsterraConfig());
   if (!cfg.enabled) return "none";
 
-  const direct = (cfg.directLink || "").trim();
   const script = (cfg.popunder || "").trim();
+  const direct = isHttpAdUrl(script) ? script : (cfg.directLink || "").trim();
   if (!direct && !script) return "none";
 
   const now = Date.now();
@@ -726,13 +762,10 @@ export async function releaseAd(): Promise<AdRelease> {
   const cycle = (window.__adsterraCycleCount ?? 0) + 1;
 
   // Direct-link path — must run synchronously inside the user gesture.
-  const useDirect = !!direct && (scriptBlocked || !script || tagCapped);
+  const useDirect = isHttpAdUrl(direct) && (scriptBlocked || !script || isHttpAdUrl(script) || tagCapped);
   if (useDirect) {
-    if (!reserveAdFire()) return "none";
+    if (!openSponsor(direct)) return "none";
     window.__adsterraCycleCount = cycle;
-    const opener = window.__adsterraOpenOriginal || window.open;
-    try { opener?.(direct, "_blank", "noopener,noreferrer"); } catch { return "none"; }
-    noteRealOpen();
     return "direct";
   }
 

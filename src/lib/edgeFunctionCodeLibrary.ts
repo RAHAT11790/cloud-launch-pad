@@ -12,7 +12,6 @@
 
 import videoProxySource from "../../supabase/functions/video-proxy/index.ts?raw";
 
-import liveTvProxySource from "../../supabase/functions/live-tv-proxy/index.ts?raw";
 import videoDownloadSource from "../../supabase/functions/video-download/index.ts?raw";
 import fileRenameSource from "../../supabase/functions/file-rename/index.ts?raw";
 import telegramPostSource from "../../supabase/functions/telegram-post/index.ts?raw";
@@ -98,7 +97,6 @@ export const EDGE_FUNCTION_LIBRARY: EdgeFnLibraryEntry[] = [
   entry("video-proxy",    "Video Proxy",    "🎧 AUDIO-TRACK PROXY (Lovable copy) — used ONLY to read audio/subtitle tracks from video servers that refuse direct reads. The Cloudflare build (Cloudflare Manager → Video Proxy v11) is faster; paste either URL into EGD Router → video-proxy.", videoProxySource, [], { isNew: true, badgeText: "AUDIO", badgeTone: "amber" }),
   entry("ad-shield",      "Ad Shield",      "🛡️ ANTI-ADBLOCK GATEWAY — first-party relay for every ad script/asset (/s, /t), unblockable control probe (/probe, /px) and edge-side reachability oracle (/check) that exposes AdGuard DNS / NextDNS / Pi-hole / Brave / AdBlock browsers. The home-page Ad-Blocker Gate uses this to prove a block instead of guessing. Attach the URL here and the whole anti-adblock system switches on.", adShieldSource, [], { isNew: true, badgeText: "AD SHIELD · NEW", badgeTone: "amber" }),
   entry("video-download", "Video Download", "Dedicated, retry-hardened download proxy (recommended for downloads).", videoDownloadSource),
-  entry("live-tv-proxy",  "Live TV Proxy",  "Dedicated HLS proxy for Live TV channels.", liveTvProxySource),
   entry("telegram-post",  "Telegram Post",  "Posts new episodes to your Telegram channel.", telegramPostSource),
   entry("apk-download",   "APK Download",   "Serves the user-facing APK with proper headers.", apkDownloadSource),
   entry("link-share-bot", "Link Share Bot", "Telegram bot for shareable unlock / access links.", linkShareBotSource),
