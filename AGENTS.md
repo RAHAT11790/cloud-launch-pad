@@ -28,3 +28,4 @@
 - Live domain: set only by email-service `/site-domain` (`settings/siteDomain`, `siteDomain.ts`); old hosts move with a storage hand-over from the inline `index.html` script (mirrors `domainBoot.ts`) — redirects lose logins.
 
 - Main swipe pages and bottom navigation share the stable `MAIN_PAGES` order in `src/lib/mainNavigation.ts` so navigation cannot disagree.
+- Website/APK mode lives only in `src/lib/appMode.ts` (`settings/appMode`, missing = website) and is enforced by `AppModeGate` outside the Chrome gate: in APK mode it renders only the `/app` page, so no site watcher mounts; `/admin*` and the installed app WebView are exempt. In-app update writes go only through `src/lib/appUpdateAdmin.ts` (`settings/appUpdate`, the contract the APK reads).

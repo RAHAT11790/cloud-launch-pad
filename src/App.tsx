@@ -23,6 +23,7 @@ import AdBlockerDetected from "./pages/AdBlockerDetected";
 import AdBlockerRemoved from "./pages/AdBlockerRemoved";
 import { initAdShield } from "@/lib/adShield";
 import ChromeBrowserGate from "./components/ChromeBrowserGate";
+import AppModeGate from "./components/AppModeGate";
 import { PremiumActivationReload } from "@/lib/premiumReload";
 import { startPresence } from "@/lib/presence";
 
@@ -70,6 +71,7 @@ const lazyWithReload = <T extends React.ComponentType<any>>(factory: () => Promi
 const Admin = lazyWithReload(() => import("@/pages/Admin"));
 const LuckySpinPage = lazyWithReload(() => import("./pages/LuckySpinPage"));
 const DownloadPage = lazyWithReload(() => import("./pages/DownloadPage"));
+const ApkLandingPage = lazyWithReload(() => import("./pages/ApkLandingPage"));
 const queryClient = new QueryClient();
 
 /** Standalone pages fade in softly (opacity only, so fixed layouts never shift). */
@@ -85,6 +87,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <BrowserRouter>
+        <AppModeGate>
         <ChromeBrowserGate>
         <DynamicMeta />
         <RouteAttrSync />
@@ -96,6 +99,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <Routes>
+          <Route path="/app" element={<Suspense fallback={<RouteFallback />}><ApkLandingPage /></Suspense>} />
           <Route path="/download" element={<Suspense fallback={<RouteFallback />}><DownloadPage /></Suspense>} />
           <Route path="/admin" element={<Suspense fallback={<RouteFallback />}><Fade><Admin /></Fade></Suspense>} />
           <Route path="/admin/:section" element={<Suspense fallback={<RouteFallback />}><Fade><Admin /></Fade></Suspense>} />
@@ -118,6 +122,7 @@ const App = () => (
           <Route path="*" element={<Index />} />
         </Routes>
         </ChromeBrowserGate>
+        </AppModeGate>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

@@ -4399,3 +4399,13 @@ html.tv-mode .rs-remote-btn { width: 44px; height: 44px; }
 .pr-lightbox-close { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: hsl(0 0% 100%); background: hsl(0 0% 100% / 0.16); }
 @keyframes rs-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rs-3d-in > * { animation: none; } }
+
+/* ===== APK download page (/app) ===== */
+.apk-page { position: relative; overflow-x: hidden; }
+.apk-glow { position: absolute; inset: -120px -80px auto; height: 420px; background: radial-gradient(closest-side, hsl(var(--primary) / .28), transparent 70%); pointer-events: none; }
+.apk-logo { box-shadow: 0 12px 34px -10px hsl(var(--primary) / .7); animation: apk-float 4s ease-in-out infinite; }
+@keyframes apk-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.apk-cta { box-shadow: 0 10px 26px -10px hsl(var(--primary) / .9); transition: transform .15s ease; }
+.apk-shots { scrollbar-width: none; }
+.apk-shots::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { .apk-logo { animation: none; } }

@@ -18,7 +18,7 @@ type PushProgress = { phase: string; totalTokens?: number; totalUsers?: number; 
 import { toast } from "sonner";
 import {
  LayoutDashboard, FolderOpen, Film, Video, Users, Bell, Zap, PlusCircle, CloudDownload,
- Menu, X, MoreVertical, RefreshCw, Plus, Download, Trash2, Edit, Eye, EyeOff,
+ Menu, X, MoreVertical, RefreshCw, Plus, Download, Smartphone, Trash2, Edit, Eye, EyeOff,
  Shield, LogOut, Search, Save, ChevronDown, ChevronUp, Send, Link, ChevronLeft, ChevronRight,
  Lock, Unlock, KeyRound, AlertTriangle, Power, Settings, MessageCircle, Reply, BarChart3, Activity, TrendingUp, Check, List, Star, Pin,
  Upload, Loader2, CheckCircle, XCircle, Clock, Image, Mail, Sparkles, Bot, CalendarDays, Database, Crown, Cloud, GripVertical, Layers, ScanFace, FolderDown
@@ -84,6 +84,7 @@ const ProfileShopManager = lazySection(() => import("@/components/admin/ProfileS
 const AdsterraAnalytics = lazySection(() => import("@/components/admin/AdsterraAnalytics"), "Adsterra Analytics");
 const DomainChecker = lazySection(() => import("@/components/admin/DomainChecker"), "Domain Checker");
 const BackdropAiReplacer = lazySection(() => import("@/components/admin/BackdropAiReplacer"), "Backdrop AI");
+const AppModeManager = lazySection(() => import("@/components/admin/AppModeManager"), "APK Mode");
 const ApkDownloadCenter = lazySection(() => import("@/components/admin/ApkDownloadCenter"), "APK Center");
 const FirebaseAnalyzer = lazySection(() => import("@/components/admin/FirebaseAnalyzer"), "Firebase Analyzer");
 const AnimeNameExporter = lazySection(() => import("@/components/admin/AnimeNameExporter"), "Name Exporter");
@@ -217,7 +218,7 @@ const normalizeTelegramButtonText = (value: string) => String(value || DEFAULT_T
  .replace(/\s+/g, " ")
  .trim();
 
-type Section = "dashboard" | "categories" | "webseries" | "weekly-episode" | "movies" | "users" | "new-releases" | "notifications" | "tmdb-fetch" | "add-content" | "redeem-codes" | "bkash-payments" | "premium-users" | "device-limits" | "maintenance" | "free-access" | "settings" | "comments" | "analytics" | "auto-import" | "animesalt-manager" | "telegram-post" | "tg-url-changer" | "live-support" | "ui-themes" | "hero-pinned" | "edge-router" | "branding" | "ai-config" | "url-changer" | "link-checker" | "video-servers" | "unlock-duration" | "email-service" | "apk-dw" | "egd-manager" | "cf-manager" | "fb-analytics" | "adsterra" | "domain-checker" | "backdrop-ai" | "security-center" | "browser-access" | "task-manager" | "tg-download" | "download-manager" | "profile-shop" | "global-chat" | "payment-gateway" | "player-watermark";
+type Section = "dashboard" | "categories" | "webseries" | "weekly-episode" | "movies" | "users" | "new-releases" | "notifications" | "tmdb-fetch" | "add-content" | "redeem-codes" | "bkash-payments" | "premium-users" | "device-limits" | "maintenance" | "free-access" | "settings" | "comments" | "analytics" | "auto-import" | "animesalt-manager" | "telegram-post" | "tg-url-changer" | "live-support" | "ui-themes" | "hero-pinned" | "edge-router" | "branding" | "ai-config" | "url-changer" | "link-checker" | "video-servers" | "unlock-duration" | "email-service" | "apk-dw" | "egd-manager" | "cf-manager" | "fb-analytics" | "adsterra" | "domain-checker" | "backdrop-ai" | "security-center" | "browser-access" | "task-manager" | "tg-download" | "download-manager" | "profile-shop" | "global-chat" | "payment-gateway" | "player-watermark" | "apk-mode";
 
 const ADMIN_BN_TRANSLATIONS: Array<[RegExp, string]> = [
  [/AI সেটিংস সেভ হয়েছে/g, "AI settings saved"], [/AI চালু হয়েছে/g, "AI enabled"], [/AI বন্ধ হয়েছে/g, "AI disabled"], [/AI চালু আছে/g, "AI is enabled"], [/AI বন্ধ আছে/g, "AI is disabled"], [/AI URL enter আগে/g, "Enter the AI URL first"],
@@ -2000,7 +2001,7 @@ const Admin = forwardRef<HTMLDivElement>((_, _ref) => {
     "edge-router", "branding", "ai-config", "url-changer",
     "link-checker", "video-servers", "unlock-duration", "email-service", "apk-dw",
     "egd-manager", "cf-manager", "fb-analytics", "adsterra", "domain-checker", "backdrop-ai",
-    "security-center", "browser-access", "task-manager", "tg-download", "download-manager", "profile-shop", "global-chat", "payment-gateway", "player-watermark"
+    "security-center", "browser-access", "task-manager", "tg-download", "download-manager", "profile-shop", "global-chat", "payment-gateway", "player-watermark", "apk-mode"
   ]), []);
   const routeParams = useParams<{ section?: string }>();
   const routeNavigate = useNavigate();
@@ -3361,6 +3362,7 @@ type MoviePartEditor = { partNumber: number; title?: string; link: string; link4
  "email-service": "Email Service",
  
  "apk-dw": "APK Download Center",
+ "apk-mode": "APK Mode",
  "egd-manager": "EGD MANAGER",
  "cf-manager": "CLOUDFLARE MANAGER",
  "fb-analytics": "Firebase Analytics",
@@ -5537,6 +5539,7 @@ ${tgBulkFooter}
  { section: "adsterra", icon: <Activity size={16} />, label: "Adsterra Ads" },
  { section: "domain-checker", icon: <Activity size={16} />, label: "Domain Checker" },
  { section: "backdrop-ai", icon: <Activity size={16} />, label: "Backdrop AI" },
+ { section: "apk-mode", icon: <Smartphone size={16} />, label: "APK Mode" },
  { section: "apk-dw", icon: <Download size={16} />, label: "APK DW" },
  { section: "tg-download", icon: <Send size={16} />, label: "Telegram Download" },
  { section: "download-manager", icon: <FolderDown size={16} />, label: "Download Manager" },
@@ -9307,6 +9310,11 @@ ${tgBulkFooter}
  <EmailServiceSection glassCard={glassCard} inputClass={inputClass} btnPrimary={btnPrimary} btnSecondary={btnSecondary} />
  )}
 
+
+ {/* ==================== APK MODE ==================== */}
+ {activeSection === "apk-mode" && (
+ <AppModeManager glassCard={glassCard} inputClass={inputClass} btnPrimary={btnPrimary} />
+ )}
 
  {/* ==================== APK DW (Download Center) ==================== */}
  {activeSection === "apk-dw" && (
