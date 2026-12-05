@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Globe, Smartphone, Save, Rocket, XCircle, Power, ExternalLink, RefreshCw, Loader2, ArrowUpRight } from "lucide-react";
+import { Globe, Smartphone, Save, Rocket, XCircle, ExternalLink, Loader2, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { db, ref, update } from "@/lib/firebase";
 import { fastValue } from "@/lib/fastValue";
 import { APP_MODE_PATH, APP_PAGE_PATH, normalizeAppMode, type AppModeConfig } from "@/lib/appMode";
-import { publishAppUpdate, setCurrentVersion, closeAppUpdate, disableAppUpdate, subscribeToAppUpdate, APP_UPDATE_PATH } from "@/lib/appUpdateAdmin";
+import { publishVersionUpdate, closeVersionUpdate, subscribeToVersionUpdate } from "@/lib/appUpdateAdmin";
 import InstalledApps from "@/components/admin/InstalledApps";
-import { currentReleaseName, releaseVersion } from "@/lib/appVersions";
+import { releaseVersion } from "@/lib/appVersions";
 
 interface Props { glassCard: string; inputClass: string; btnPrimary: string }
 function Field({ label, id, children }: { label: string; id: string; children: ReactNode }) {
@@ -20,17 +20,11 @@ export default function AppModeManager(_props: Props) {
   const [draftPage, setDraftPage] = useState<AppModeConfig | null>(null);
   const [live, setLive] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-    const [currentName, setCurrentName] = useState("");
-  const [currentCode, setCurrentCode] = useState("");
-  const [form, setForm] = useState({ title: "New update available", changelog: "", versionCode: "", versionName: "", downloadUrl: "", sha256: "", apkSize: "" });
+  const [form, setForm] = useState({ version: "", title: "New update available", changelog: "", downloadUrl: "" });
   useEffect(() => fastValue(APP_MODE_PATH, v => {
     const n = normalizeAppMode(v); setCfg(n); setDraftPage(d => d ?? n);
   }), []);
-  useEffect(() => subscribeToAppUpdate(v => {
-    setLive(v);
-    setCurrentName(c => c || currentReleaseName(v));
-    if (v?.currentVersionCode) setCurrentCode(c => c || String(v.currentVersionCode));
-  }), []);
+  useEffect(() => subscribeToVersionUpdate(setLive), []);
   const run = async (key: string, fn: () => Promise<void>, ok: string) => {
     if (busy) return;
     setBusy(key);
@@ -55,7 +49,7 @@ export default function AppModeManager(_props: Props) {
   };
   const pf = (k: keyof AppModeConfig) => ({ value: String(draftPage?.[k] ?? ""), onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraftPage(d => d ? { ...d, [k]: e.target.value } : d) });
   const ff = (k: keyof typeof form) => ({ value: form[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm(f => ({ ...f, [k]: e.target.value })) });
-  const active = !!live && live.active !== false;
+  const active = !!live && live.active === true && !!live.version;
   const loading = (key: string, icon: ReactNode) => busy === key ? <Loader2 className="animate-spin" /> : icon;
 
   return <div className="release-console text-foreground">
@@ -80,37 +74,20 @@ export default function AppModeManager(_props: Props) {
     </section>
     <section className="mt-2 rounded-xl border border-primary/30 bg-card p-4" aria-labelledby="app-update-settings">
       <div className="flex items-center gap-3 border-b border-border pb-4"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Smartphone size={20} /></span><div><p className="text-xs font-semibold text-muted-foreground">ANDROID APP ONLY</p><h2 id="app-update-settings" className="text-lg font-bold">App Update Settings</h2></div></div>
-      <InstalledApps publishedCode={Number(live?.versionCode) || 0} publishedName={String(live?.versionName || "")} />
-      <div className="grid grid-cols-2 gap-4 border-b border-border py-5">
-        <div><p className="text-xs text-muted-foreground">App current version</p><p className="mt-1 break-all text-xl font-bold tabular-nums">{currentReleaseName(live) || "Not set"}</p></div>
-        <div><p className="text-xs text-muted-foreground">Latest app release</p><p className="mt-1 break-all text-xl font-bold tabular-nums">{String(live?.versionName || "Not published")}</p></div>
-        <p className="col-span-2 flex items-center gap-2 text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${active ? "bg-primary" : "bg-muted-foreground"}`} />{active ? "Update system enabled" : "Update system inactive"}</p>
-      </div>
-      <section className="border-b border-border py-5">
-        <h3 className="mb-4 text-base font-bold">Current version</h3>
-        <form onSubmit={e => { e.preventDefault(); void run("cur", () => setCurrentVersion(currentName, currentCode), "Current version saved"); }} className="space-y-4">
-          <Field label="Current release version" id="current-release"><input id="current-release" className={input} type="text" inputMode="text" placeholder="1.7.3" autoComplete="off" value={currentName} onChange={e => setCurrentName(e.target.value)} required /></Field>
-          <details className="release-details"><summary>Android build code{currentCode ? ` · ${currentCode}` : ""}</summary><div className="pt-3"><Field label="Current APK build code (versionCode)" id="current-build"><input id="current-build" className={input} type="text" inputMode="numeric" value={currentCode} onChange={e => setCurrentCode(e.target.value)} /></Field></div></details>
-          <Button type="submit" disabled={!!busy} className="h-11 w-full">{loading("cur", <Save />)}Save current version</Button>
-        </form>
-      </section>
+      <InstalledApps publishedName={active ? String(live?.version || "") : ""} />
       <section className="py-5">
-        <div className="mb-4 flex items-center justify-between"><h3 className="text-base font-bold">Publish new update</h3><Rocket size={18} className="text-primary" /></div>
+        <div className="mb-4 flex items-center justify-between"><h3 className="text-base font-bold">Send Version Update</h3><Rocket size={18} className="text-primary" /></div>
         <form className="space-y-4" onSubmit={e => {
-          e.preventDefault(); void run("pub", () => publishAppUpdate({ ...form, downloadUrl: form.downloadUrl.trim(), apkSize: Number(form.apkSize) || 0, force: true }), "Update published");
+          e.preventDefault(); void run("pub", () => publishVersionUpdate({ ...form, force: true }), "Update sent");
         }}>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Release version" id="new-release"><input id="new-release" className={input} type="text" inputMode="text" placeholder="1.7.3" {...ff("versionName")} required /></Field>
-            <Field label="APK build code" id="new-build"><input id="new-build" className={input} type="text" inputMode="numeric" placeholder="versionCode" {...ff("versionCode")} required /></Field>
-          </div>
-          <Field label="Update title" id="update-title"><input id="update-title" className={input} {...ff("title")} required /></Field>
+          <Field label="Version" id="new-version"><input id="new-version" className={input} type="text" inputMode="decimal" placeholder="1.7.5" autoComplete="off" {...ff("version")} required /></Field>
+          <Field label="Update title" id="update-title"><input id="update-title" className={input} {...ff("title")} /></Field>
           <Field label="What's new" id="update-changelog"><textarea id="update-changelog" rows={4} className={input} {...ff("changelog")} /></Field>
-          <Field label="APK download link" id="update-url"><input id="update-url" type="url" className={input} placeholder="https://" {...ff("downloadUrl")} required /></Field>
-          <details className="release-details"><summary>File details</summary><div className="space-y-4 pt-3"><Field label="SHA-256 (optional)" id="update-hash"><input id="update-hash" className={input} {...ff("sha256")} /></Field><Field label="Size in bytes (optional)" id="update-size"><input id="update-size" className={input} inputMode="numeric" {...ff("apkSize")} /></Field></div></details>
-          <Button type="submit" disabled={!!busy} className="h-12 w-full">{loading("pub", <Rocket />)}Publish update</Button>
+          <Field label="APK link (optional)" id="update-url"><input id="update-url" type="url" className={input} placeholder="https://" {...ff("downloadUrl")} /></Field>
+          <Button type="submit" disabled={!!busy} className="h-12 w-full">{loading("pub", <Rocket />)}Send Update</Button>
         </form>
-        <div className="mt-4 grid grid-cols-2 gap-2"><Button variant="outline" className="h-11" disabled={!!busy || !live?.versionCode} onClick={() => void run("close", closeAppUpdate, "Update closed")}>{loading("close", <XCircle />)}Close update</Button><Button variant="outline" className="h-11 text-destructive" disabled={!!busy || !active} onClick={() => void run("off", disableAppUpdate, "Update system disabled")}>{loading("off", <Power />)}Disable</Button></div>
-        {!active && live && <Button variant="secondary" className="mt-3 h-11 w-full" disabled={!!busy} onClick={() => void run("on", () => update(ref(db, APP_UPDATE_PATH), { active: true }), "Update system enabled")}><RefreshCw />Enable updates</Button>}
+        <Button variant="outline" className="mt-3 h-11 w-full text-destructive" disabled={!!busy || !active} onClick={() => void run("close", closeVersionUpdate, "Update message stopped")}>{loading("close", <XCircle />)}Stop / Close Update</Button>
+        <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${active ? "bg-primary" : "bg-muted-foreground"}`} />Current live version: <b className="tabular-nums text-foreground">{active ? `v${String(live?.version)}` : "None (stopped)"}</b></p>
       </section>
     </section>
   </div>;
