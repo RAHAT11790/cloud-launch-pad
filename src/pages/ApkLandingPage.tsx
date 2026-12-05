@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bell, Download, MessagesSquare, PlayCircle, RefreshCw, ShieldCheck, Smartphone, Sparkles, Zap, CheckCircle2, Send } from "lucide-react";
 import { useAppMode, splitLines } from "@/lib/appMode";
-import { subscribeToAppUpdate } from "@/lib/appUpdateAdmin";
+import { subscribeToVersionUpdate } from "@/lib/appUpdateAdmin";
 import { triggerApkDownload } from "@/lib/apkDownload";
 import { useBranding } from "@/hooks/useBranding";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,7 @@ export default function ApkLandingPage() {
   const { cfg } = useAppMode();
   const brand = useBranding();
   const [update, setUpdate] = useState<Record<string, unknown> | null>(null);
-  useEffect(() => subscribeToAppUpdate(setUpdate), []);
+  useEffect(() => subscribeToVersionUpdate(setUpdate), []);
   useEffect(() => { document.title = `Download the ${brand.siteName || "RS ANIME03"} app`; }, [brand.siteName]);
 
   const siteName = brand.siteName || "RS ANIME03";
