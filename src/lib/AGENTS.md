@@ -10,3 +10,5 @@
 - Adsterra player placements are coordinated by `AdsterraAdManager`, `adPacing.ts` and `adsterraAds.ts`; preload real tags once, open fallback links only in user gestures, and count a slot only after a real open.
 
 - Adsterra daily-drop diagnostics compare adjacent completed UTC days only; partial-today figures cannot prove a delivery failure.
+
+- Website/APK mode lives only in `appMode.ts` (`settings/appMode`, missing = website), enforced by `AppModeGate`: in APK mode it renders only the `/app` page so no site watcher mounts; `/admin*` and the installed app WebView are exempt. In-app update writes go only through `appUpdateAdmin.ts` (`settings/appUpdate`, the contract the APK reads).
