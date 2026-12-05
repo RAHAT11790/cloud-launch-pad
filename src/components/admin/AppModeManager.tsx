@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Globe, Smartphone, Save, Rocket, XCircle, Power, ExternalLink, RefreshCw, Loader2, Package, ArrowUpRight } from "lucide-react";
+import { Globe, Smartphone, Save, Rocket, XCircle, Power, ExternalLink, RefreshCw, Loader2, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { db, ref, update } from "@/lib/firebase";
 import { fastValue } from "@/lib/fastValue";
 import { APP_MODE_PATH, APP_PAGE_PATH, normalizeAppMode, type AppModeConfig } from "@/lib/appMode";
 import { publishAppUpdate, setCurrentVersion, closeAppUpdate, disableAppUpdate, subscribeToAppUpdate, APP_UPDATE_PATH } from "@/lib/appUpdateAdmin";
+import InstalledApps from "@/components/admin/InstalledApps";
 import { currentReleaseName, releaseVersion } from "@/lib/appVersions";
 
 interface Props { glassCard: string; inputClass: string; btnPrimary: string }
@@ -19,8 +20,7 @@ export default function AppModeManager(_props: Props) {
   const [draftPage, setDraftPage] = useState<AppModeConfig | null>(null);
   const [live, setLive] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<"update" | "page">("update");
-  const [currentName, setCurrentName] = useState("");
+    const [currentName, setCurrentName] = useState("");
   const [currentCode, setCurrentCode] = useState("");
   const [form, setForm] = useState({ title: "New update available", changelog: "", versionCode: "", versionName: "", downloadUrl: "", sha256: "", apkSize: "" });
   useEffect(() => fastValue(APP_MODE_PATH, v => {
@@ -67,13 +67,23 @@ export default function AppModeManager(_props: Props) {
       {([["website", "Website", Globe], ["apk", "APK mode", Smartphone]] as const).map(([m, label, Icon]) => <Button key={m} variant="outline" disabled={!cfg || !!busy} aria-pressed={cfg?.mode === m} onClick={() => setMode(m)} className={`h-12 justify-start px-3 ${cfg?.mode === m ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}><Icon />{label}{cfg?.mode === m && <span className="ml-auto h-2 w-2 rounded-full bg-primary" />}</Button>)}
     </div>
     {cfg?.mode === "apk" && <p className="mt-3 text-xs text-muted-foreground">App download page is live. Admin access stays open.</p>}
-    <div className="mt-6 flex border-b border-border" role="tablist" aria-label="App settings">
-      {([["update", "Updates", RefreshCw], ["page", "App page", Package]] as const).map(([key, text, Icon]) => <Button key={key} id={`release-tab-${key}`} role="tab" aria-controls={`release-panel-${key}`} aria-selected={tab === key} variant="ghost" onClick={() => setTab(key)} className={`h-12 flex-1 rounded-none border-b-2 ${tab === key ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}><Icon />{text}</Button>)}
-    </div>
-    {tab === "update" ? <div id="release-panel-update" role="tabpanel" aria-labelledby="release-tab-update">
+    <section id="release-panel-page" aria-label="Website app page" className="mt-6 space-y-4 border-t border-border py-5">
+      <div className="flex items-center justify-between"><h3 className="text-base font-bold">Website · App download page</h3><Button asChild variant="link" size="sm"><a href={APP_PAGE_PATH} target="_blank" rel="noopener noreferrer">Preview<ExternalLink /></a></Button></div>
+      <Field label="APK download link" id="page-url"><input id="page-url" className={input} type="url" placeholder="https://" {...pf("downloadUrl")} /></Field>
+      <div className="grid grid-cols-2 gap-3"><Field label="Version" id="page-version"><input id="page-version" className={input} type="text" placeholder="1.7.3" {...pf("versionName")} /></Field><Field label="File size" id="page-size"><input id="page-size" className={input} placeholder="16 MB" {...pf("apkSizeLabel")} /></Field></div>
+      <Field label="Headline" id="page-headline"><input id="page-headline" className={input} {...pf("headline")} /></Field>
+      <Field label="Description" id="page-description"><textarea id="page-description" className={input} rows={3} {...pf("description")} /></Field>
+      <Field label="Features" id="page-features"><textarea id="page-features" className={input} rows={4} {...pf("features")} /></Field>
+      <Field label="Screenshot links" id="page-shots"><textarea id="page-shots" className={input} rows={3} {...pf("screenshots")} /></Field>
+      <Field label="Telegram help link" id="page-telegram"><input id="page-telegram" className={input} type="url" placeholder="https://t.me/" {...pf("telegramUrl")} /></Field>
+      <Button className="h-12 w-full" disabled={!draftPage || !!busy} onClick={savePage}>{loading("page", <Save />)}Save app page</Button>
+    </section>
+    <section className="mt-2 rounded-xl border border-primary/30 bg-card p-4" aria-labelledby="app-update-settings">
+      <div className="flex items-center gap-3 border-b border-border pb-4"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Smartphone size={20} /></span><div><p className="text-xs font-semibold text-muted-foreground">ANDROID APP ONLY</p><h2 id="app-update-settings" className="text-lg font-bold">App Update Settings</h2></div></div>
+      <InstalledApps publishedCode={Number(live?.versionCode) || 0} publishedName={String(live?.versionName || "")} />
       <div className="grid grid-cols-2 gap-4 border-b border-border py-5">
-        <div><p className="text-xs text-muted-foreground">Current version</p><p className="mt-1 break-all text-xl font-bold tabular-nums">{currentReleaseName(live) || "Not set"}</p></div>
-        <div><p className="text-xs text-muted-foreground">Latest release</p><p className="mt-1 break-all text-xl font-bold tabular-nums">{String(live?.versionName || "Not published")}</p></div>
+        <div><p className="text-xs text-muted-foreground">App current version</p><p className="mt-1 break-all text-xl font-bold tabular-nums">{currentReleaseName(live) || "Not set"}</p></div>
+        <div><p className="text-xs text-muted-foreground">Latest app release</p><p className="mt-1 break-all text-xl font-bold tabular-nums">{String(live?.versionName || "Not published")}</p></div>
         <p className="col-span-2 flex items-center gap-2 text-xs text-muted-foreground"><span className={`h-2 w-2 rounded-full ${active ? "bg-primary" : "bg-muted-foreground"}`} />{active ? "Update system enabled" : "Update system inactive"}</p>
       </div>
       <section className="border-b border-border py-5">
@@ -102,16 +112,6 @@ export default function AppModeManager(_props: Props) {
         <div className="mt-4 grid grid-cols-2 gap-2"><Button variant="outline" className="h-11" disabled={!!busy || !live?.versionCode} onClick={() => void run("close", closeAppUpdate, "Update closed")}>{loading("close", <XCircle />)}Close update</Button><Button variant="outline" className="h-11 text-destructive" disabled={!!busy || !active} onClick={() => void run("off", disableAppUpdate, "Update system disabled")}>{loading("off", <Power />)}Disable</Button></div>
         {!active && live && <Button variant="secondary" className="mt-3 h-11 w-full" disabled={!!busy} onClick={() => void run("on", () => update(ref(db, APP_UPDATE_PATH), { active: true }), "Update system enabled")}><RefreshCw />Enable updates</Button>}
       </section>
-    </div> : <section id="release-panel-page" role="tabpanel" aria-labelledby="release-tab-page" className="space-y-4 py-5">
-      <div className="flex items-center justify-between"><h3 className="text-base font-bold">App download page</h3><Button asChild variant="link" size="sm"><a href={APP_PAGE_PATH} target="_blank" rel="noopener noreferrer">Preview<ExternalLink /></a></Button></div>
-      <Field label="APK download link" id="page-url"><input id="page-url" className={input} type="url" placeholder="https://" {...pf("downloadUrl")} /></Field>
-      <div className="grid grid-cols-2 gap-3"><Field label="Version" id="page-version"><input id="page-version" className={input} type="text" placeholder="1.7.3" {...pf("versionName")} /></Field><Field label="File size" id="page-size"><input id="page-size" className={input} placeholder="16 MB" {...pf("apkSizeLabel")} /></Field></div>
-      <Field label="Headline" id="page-headline"><input id="page-headline" className={input} {...pf("headline")} /></Field>
-      <Field label="Description" id="page-description"><textarea id="page-description" className={input} rows={3} {...pf("description")} /></Field>
-      <Field label="Features" id="page-features"><textarea id="page-features" className={input} rows={4} {...pf("features")} /></Field>
-      <Field label="Screenshot links" id="page-shots"><textarea id="page-shots" className={input} rows={3} {...pf("screenshots")} /></Field>
-      <Field label="Telegram help link" id="page-telegram"><input id="page-telegram" className={input} type="url" placeholder="https://t.me/" {...pf("telegramUrl")} /></Field>
-      <Button className="h-12 w-full" disabled={!draftPage || !!busy} onClick={savePage}>{loading("page", <Save />)}Save app page</Button>
-    </section>}
+    </section>
   </div>;
 }
