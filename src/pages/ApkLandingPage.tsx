@@ -4,6 +4,7 @@ import { useAppMode, splitLines } from "@/lib/appMode";
 import { subscribeToAppUpdate } from "@/lib/appUpdateAdmin";
 import { triggerApkDownload } from "@/lib/apkDownload";
 import { useBranding } from "@/hooks/useBranding";
+import { Button } from "@/components/ui/button";
 import shotHome from "@/assets/apk/shot-home.webp.asset.json";
 import shotSeries from "@/assets/apk/shot-series.webp.asset.json";
 import shotDetail from "@/assets/apk/shot-detail.webp.asset.json";
@@ -50,39 +51,40 @@ export default function ApkLandingPage() {
   };
 
   const DownloadButton = ({ className = "" }: { className?: string }) => (
-    <button type="button" onClick={download} disabled={!url}
-      className={`apk-cta flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-primary text-base font-extrabold text-primary-foreground active:scale-[0.98] disabled:opacity-60 ${className}`}>
+    <Button type="button" onClick={download} disabled={!url}
+      className={`apk-cta h-14 w-full gap-2.5 whitespace-normal rounded-lg text-base font-bold leading-tight active:scale-[0.98] ${className}`}>
       <Download size={22} strokeWidth={2.6} />
       {url ? (started ? "Downloading… tap again if needed" : "Download APK") : "Download link coming soon"}
-    </button>
+    </Button>
   );
 
   return (
     <main className="apk-page min-h-dvh bg-background text-foreground">
-      <div className="apk-glow" aria-hidden />
-      <div className="relative mx-auto w-full max-w-md px-5 pb-28 pt-8">
+      <div className="relative mx-auto w-full max-w-lg px-5 pb-28 pt-6">
         {/* Header */}
-        <header className="flex flex-col items-center text-center">
-          <img src={logo} alt={siteName} className="apk-logo h-24 w-24 rounded-[28px] object-cover" />
-          <span className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-primary">
-            <Smartphone size={13} /> Official Android app
-          </span>
-          <h1 className="mt-3 text-[28px] font-black leading-tight">{cfg.headline}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{cfg.description}</p>
+        <header>
+          <div className="mb-7 flex items-center justify-between border-b border-border pb-4"><span className="text-xs font-bold">{siteName}</span><span className="flex items-center gap-1.5 text-xs font-semibold text-primary"><Smartphone size={14} />Android app</span></div>
+          <div className="flex items-center gap-4"><img src={logo} alt={siteName} className="apk-logo h-20 w-20 shrink-0 rounded-lg object-cover" /><div className="min-w-0"><p className="mb-1 text-xs font-semibold text-primary">OFFICIAL APP</p><h1 className="break-words text-2xl font-extrabold leading-tight">{siteName}</h1><p className="mt-1 text-xs text-muted-foreground">{cfg.headline}</p></div></div>
+          <p className="mt-5 text-sm leading-relaxed text-muted-foreground">{cfg.description}</p>
         </header>
 
         {/* Download card */}
-        <section className="mt-6 rounded-3xl border border-border bg-card/80 p-4 backdrop-blur">
-          <div className="mb-4 grid grid-cols-3 divide-x divide-border text-center">
-            <div><p className="text-[10px] uppercase text-muted-foreground">Version</p><p className="text-sm font-bold">{version || "Latest"}</p></div>
-            <div><p className="text-[10px] uppercase text-muted-foreground">Size</p><p className="text-sm font-bold">{size || "—"}</p></div>
+        <section className="mt-5 border-b border-border pb-6">
+          <div className="mb-5 grid grid-cols-3 divide-x divide-border border-y border-border py-4 text-center">
+            <div className="min-w-0 px-1"><p className="text-[10px] uppercase text-muted-foreground">Version</p><p className="break-all text-sm font-bold tabular-nums">{version || "Latest"}</p></div>
+            <div className="min-w-0 px-1"><p className="text-[10px] uppercase text-muted-foreground">Size</p><p className="break-words text-sm font-bold">{size || "—"}</p></div>
             <div><p className="text-[10px] uppercase text-muted-foreground">Price</p><p className="text-sm font-bold">Free</p></div>
           </div>
           <DownloadButton />
           <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
-            <ShieldCheck size={13} className="text-primary" /> Safe & signed · Android 7.0 or newer
+            <ShieldCheck size={13} className="text-primary" /> Official download · Free
           </p>
         </section>
+
+        {update?.active !== false && update?.versionName === version && !!update?.changelog && <section className="border-b border-border py-5">
+          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold">What's new</h2><span className="break-all text-xs font-semibold text-primary">{version}</span></div>
+          <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">{String(update.changelog)}</p>
+        </section>}
 
         {/* Screenshots */}
         <section className="mt-8">
@@ -90,7 +92,7 @@ export default function ApkLandingPage() {
           <div className="apk-shots -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
             {shots.map((src, i) => (
               <img key={src + i} src={src} alt={`App screenshot ${i + 1}`} loading={i < 2 ? "eager" : "lazy"}
-                className="aspect-[9/19.5] w-[46%] shrink-0 snap-start rounded-2xl border border-border bg-muted object-cover" />
+                className="aspect-[9/19.5] w-[46%] shrink-0 snap-start rounded-lg border border-border bg-muted object-cover" />
             ))}
           </div>
         </section>
@@ -98,12 +100,12 @@ export default function ApkLandingPage() {
         {/* Features */}
         <section className="mt-8">
           <h2 className="mb-3 text-lg font-extrabold">Why use the app</h2>
-          <ul className="space-y-2.5">
+          <ul className="divide-y divide-border">
             {features.map((f, i) => {
               const Icon = FEATURE_ICONS[i % FEATURE_ICONS.length];
               return (
-                <li key={f + i} className="flex items-center gap-3 rounded-2xl border border-border bg-card/60 p-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary"><Icon size={20} /></span>
+                <li key={f + i} className="flex items-center gap-3 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon size={19} /></span>
                   <span className="text-sm font-medium leading-snug">{f}</span>
                 </li>
               );
@@ -122,17 +124,16 @@ export default function ApkLandingPage() {
               </li>
             ))}
           </ol>
-          <p className="mt-4 flex items-start gap-2 rounded-2xl border border-border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-4 flex items-start gap-2 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
             <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-primary" />
             Your account, coins, Premium and watch history stay the same — just sign in inside the app.
           </p>
         </section>
 
         {cfg.telegramUrl && (
-          <a href={cfg.telegramUrl} target="_blank" rel="noopener noreferrer"
-            className="mt-6 flex h-12 items-center justify-center gap-2 rounded-2xl border border-border bg-card text-sm font-bold">
+          <Button asChild variant="outline" className="mt-6 h-12 w-full"><a href={cfg.telegramUrl} target="_blank" rel="noopener noreferrer">
             <Send size={17} className="text-primary" /> Join our Telegram for help
-          </a>
+          </a></Button>
         )}
 
         <p className="mt-8 text-center text-[11px] text-muted-foreground">© {siteName}</p>
@@ -140,7 +141,7 @@ export default function ApkLandingPage() {
 
       {/* Sticky download bar */}
       <div className="apk-sticky fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/90 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
-        <div className="mx-auto max-w-md"><DownloadButton className="h-12 text-[15px]" /></div>
+        <div className="mx-auto flex max-w-lg items-center gap-4"><div className="hidden min-w-0 sm:block"><p className="text-xs font-bold">{siteName}</p><p className="break-all text-xs text-muted-foreground">{version}</p></div><div className="min-w-0 flex-1"><DownloadButton className="h-12 text-[15px]" /></div></div>
       </div>
     </main>
   );

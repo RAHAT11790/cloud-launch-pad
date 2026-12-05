@@ -11,4 +11,4 @@
 
 - Adsterra daily-drop diagnostics compare adjacent completed UTC days only; partial-today figures cannot prove a delivery failure.
 
-- Website/APK mode lives only in `appMode.ts` (`settings/appMode`, missing = website), enforced by `AppModeGate`: in APK mode it renders only the `/app` page so no site watcher mounts; `/admin*` and the installed app WebView are exempt. In-app update writes go only through `appUpdateAdmin.ts` (`settings/appUpdate`, the contract the APK reads).
+- Website/APK mode lives only in `appMode.ts` (`settings/appMode`, missing = website), enforced by `AppModeGate`: in APK mode it renders only the `/app` page so no site watcher mounts; `/admin*` and the installed app WebView are exempt. In-app update writes go only through `appUpdateAdmin.ts` (`settings/appUpdate`, the contract the APK reads). Dotted release labels validate through `appVersions.ts`; actual Android build codes remain independent integers. Publishing retains the baseline so it cannot immediately suppress its own update.

@@ -4402,8 +4402,16 @@ html.tv-mode .rs-remote-btn { width: 44px; height: 44px; }
 
 /* ===== APK download page (/app) ===== */
 .apk-page { position: relative; overflow-x: hidden; }
-.apk-glow { position: absolute; inset: -120px -80px auto; height: 420px; background: radial-gradient(closest-side, hsl(var(--primary) / .28), transparent 70%); pointer-events: none; }
-.apk-logo { box-shadow: 0 12px 34px -10px hsl(var(--primary) / .7); animation: apk-float 4s ease-in-out infinite; }
+.apk-page, .release-console { --primary: 170 67% 35%; --primary-foreground: 0 0% 100%; --ring: 170 67% 35%; letter-spacing: 0; }
+.dark .apk-page, .release-console { --background: 240 9% 7%; --foreground: 0 0% 95%; --card: 240 7% 10%; --border: 240 5% 21%; --muted: 240 5% 16%; --muted-foreground: 240 4% 67%; --input: 240 5% 16%; --primary: 170 64% 56%; --primary-foreground: 240 9% 7%; --ring: 170 64% 56%; --secondary: 240 5% 16%; --secondary-foreground: 240 4% 80%; }
+.release-console { width: 100%; max-width: 720px; margin-inline: auto; padding: 18px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); }
+.release-input { display: block; width: 100%; min-width: 0; min-height: 46px; padding: 11px 12px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--muted) / .45); color: hsl(var(--foreground)); font-size: 16px; line-height: 1.45; outline: none; transition: border-color .15s ease; }
+.release-input:focus { border-color: hsl(var(--primary)); box-shadow: 0 0 0 2px hsl(var(--primary) / .12); }
+.release-input::placeholder { color: hsl(var(--muted-foreground)); opacity: .8; }
+textarea.release-input { resize: vertical; }
+.release-details { border-top: 1px dashed hsl(var(--border)); padding-top: 12px; color: hsl(var(--muted-foreground)); font-size: 12px; }
+.release-details summary { cursor: pointer; min-height: 28px; }
+.apk-logo { box-shadow: 0 5px 16px -8px hsl(var(--foreground) / .3); }
 @keyframes apk-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 .apk-cta { box-shadow: 0 10px 26px -10px hsl(var(--primary) / .9); transition: transform .15s ease; }
 .apk-shots { scrollbar-width: none; }

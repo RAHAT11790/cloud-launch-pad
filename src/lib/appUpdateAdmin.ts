@@ -1,5 +1,5 @@
 // =====================================================================
-// RS ANIME 03 — App Update helper (drop-in for the admin panel)
+// RS ANIME03 — App Update contract shared with the installed Android app.
 // ---------------------------------------------------------------------
 // Everything an admin needs to publish, update and close an in-app update.
 // It writes ONE Firebase Realtime Database node:
@@ -9,6 +9,7 @@
 //     versionCode:         number       // the NEW build's versionCode (must match base/apktool.yml)
 //     versionName:         "1.7.5"      // the NEW build's versionName (shown to users)
 //     currentVersionCode:  number       // the version the admin keeps as "live"
+//     currentVersionName:  "1.7.3"      // dotted release label, never a build code
 //     title:               "New update available"
 //     changelog:           "• fixed…\n• added…"
 //     downloadUrl:         "https://…/RS-ANIME-03-1.7.5.apk"
@@ -27,13 +28,14 @@
 // `src/lib/appUpdateAdmin.ts`. It uses the SAME firebase module the site uses.
 // =====================================================================
 
-import { db, ref, set, update, onValue } from "@/lib/firebase";
+import { db, ref, get, set, update, onValue } from "@/lib/firebase";
+import { androidBuildCode, compareReleaseVersions, currentReleaseName, releaseVersion } from "@/lib/appVersions";
 
 export const APP_UPDATE_PATH = "settings/appUpdate";
 
 export type AppUpdateDraft = {
   /** The NEW build's versionCode — EXACTLY the number in base/apktool.yml. */
-  versionCode: number;
+  versionCode: string | number;
   /** The NEW build's versionName, e.g. "1.7.5". */
   versionName: string;
   /** Dialog heading, e.g. "New update available". */
@@ -59,17 +61,23 @@ const now = () => Date.now();
  * listener) and the app shows the update dialog to anyone whose build is older.
  */
 export async function publishAppUpdate(draft: AppUpdateDraft): Promise<void> {
-  const versionCode = Math.trunc(Number(draft.versionCode) || 0);
-  if (versionCode <= 0) throw new Error("Enter the new APK versionCode (a positive number).");
+  const versionCode = androidBuildCode(draft.versionCode);
+  const versionName = releaseVersion(draft.versionName);
   if (!/^https?:\/\//i.test(String(draft.downloadUrl || ""))) {
     throw new Error("The download URL must start with http:// or https://");
   }
+  const previous = (await get(ref(db, APP_UPDATE_PATH))).val() || {};
+  if (versionCode <= Number(previous.versionCode || 0)) throw new Error("Android build code must be higher than the published build.");
+  const baselineName = currentReleaseName(previous);
+  const latestName = typeof previous.versionName === "string" ? previous.versionName : baselineName;
+  if (latestName && compareReleaseVersions(versionName, latestName) <= 0) throw new Error(`Release version must be newer than ${latestName}.`);
   await set(ref(db, APP_UPDATE_PATH), {
     active: true,
     versionCode,
-    versionName: String(draft.versionName || versionCode),
-    // Baseline matches the published build until the admin raises it.
-    currentVersionCode: versionCode,
+    versionName,
+    // Keep the existing baseline: publishing must not immediately close the popup.
+    currentVersionCode: Number(previous.currentVersionCode) || 0,
+    currentVersionName: baselineName,
     title: String(draft.title || "New update available"),
     changelog: String(draft.changelog || ""),
     downloadUrl: String(draft.downloadUrl),
@@ -86,22 +94,25 @@ export async function publishAppUpdate(draft: AppUpdateDraft): Promise<void> {
  * versionCode to CLOSE the update (e.g. a broken release) — older builds then
  * stop seeing the popup.
  */
-export async function setCurrentVersion(versionCode: number): Promise<void> {
-  const code = Math.trunc(Number(versionCode) || 0);
-  if (code <= 0) throw new Error("Enter a positive version number.");
-  await update(ref(db, APP_UPDATE_PATH), { currentVersionCode: code, active: true });
+export async function setCurrentVersion(versionName: string, versionCode?: string | number): Promise<void> {
+  const name = releaseVersion(versionName);
+  const fields: Record<string, unknown> = { currentVersionName: name, active: true };
+  if (versionCode !== undefined && String(versionCode).trim()) {
+    fields.currentVersionCode = androidBuildCode(versionCode);
+  } else {
+    const published = (await get(ref(db, APP_UPDATE_PATH))).val() || {};
+    if (published.versionName === name && Number(published.versionCode) > 0) fields.currentVersionCode = androidBuildCode(published.versionCode);
+  }
+  await update(ref(db, APP_UPDATE_PATH), fields);
 }
 
 /** Close the current update without deleting it (baseline = published version). */
 export async function closeAppUpdate(): Promise<void> {
-  const snap = await new Promise<number>((resolve) => {
-    const off = onValue(ref(db, APP_UPDATE_PATH), (s) => {
-      const v = s.val() || {};
-      resolve(Math.trunc(Number(v.versionCode) || 0));
-      off();
-    }, () => { resolve(0); off(); });
+  const value = (await get(ref(db, APP_UPDATE_PATH))).val() || {};
+  if (Number(value.versionCode) > 0) await update(ref(db, APP_UPDATE_PATH), {
+    currentVersionCode: androidBuildCode(value.versionCode),
+    currentVersionName: String(value.versionName || ""),
   });
-  if (snap > 0) await setCurrentVersion(snap);
 }
 
 /** Turn the whole update system off. */

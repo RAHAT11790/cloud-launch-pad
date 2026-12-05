@@ -391,3 +391,9 @@
 - [x] Admin "Payment Gateway": methods (logo + QR upload, add/remove/reorder), price list, benefits, contact
 - [x] Default logos stored in Firebase
 - [ ] Nagad / Binance numbers + Telegram/WhatsApp contact — waiting for owner to enter them in admin
+
+## APK version names and update UI (2026-12-05)
+- [x] Accept dotted current/release versions without truncating; retain explicit Android build codes in the APK contract. Publishing keeps the baseline instead of suppressing its own update.
+- [x] Redesign APK admin controls and user app/update page with consistent mobile dark styling, focused tabs and shared buttons.
+- [x] Real PIN login → save 1.7.3, 1.4, 1.123.456.789 → reload/readback passed; app-page save → user version readback passed. All five screenshots load, no page errors or overflow at 360/390/1280px; original live settings restored and read back. Focused version/update/mode tests passed.
+- [ ] Actual APK download and installed-app update dialog: owner has not configured an APK URL; no fake release published.
