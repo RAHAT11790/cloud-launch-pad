@@ -39,7 +39,8 @@ export default function ApkLandingPage() {
   const siteName = brand.siteName || "RS ANIME03";
   const logo = brand.logoUrl || "/rs-icon.png";
   const url = cfg.downloadUrl || String(update?.downloadUrl || "");
-  const version = cfg.versionName || String(update?.versionName || "");
+  const liveVersion = String(update?.version || update?.versionName || "");
+  const version = cfg.versionName || liveVersion;
   const size = cfg.apkSizeLabel || (Number(update?.apkSize) > 0 ? `${(Number(update?.apkSize) / 1048576).toFixed(1)} MB` : "");
   const features = splitLines(cfg.features).length ? splitLines(cfg.features) : DEFAULT_FEATURES;
   const shots = useMemo(() => (splitLines(cfg.screenshots).length ? splitLines(cfg.screenshots) : BUILT_IN_SHOTS), [cfg.screenshots]);
@@ -81,7 +82,7 @@ export default function ApkLandingPage() {
           </p>
         </section>
 
-        {update?.active !== false && update?.versionName === version && !!update?.changelog && <section className="border-b border-border py-5">
+        {update?.active !== false && liveVersion === version && !!update?.changelog && <section className="border-b border-border py-5">
           <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold">What's new</h2><span className="break-all text-xs font-semibold text-primary">{version}</span></div>
           <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">{String(update.changelog)}</p>
         </section>}

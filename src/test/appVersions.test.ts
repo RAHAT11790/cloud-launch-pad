@@ -7,6 +7,4 @@ describe("APK release versions", () => {
   it("does not limit parts to two digits", () => expect(releaseVersion("1.123.456.789")).toBe("1.123.456.789"));
   it("orders dotted parts numerically", () => expect(compareReleaseVersions("1.10.0", "1.9.99")).toBe(1));
   it("rejects incomplete versions on save", () => expect(() => releaseVersion("1.7.")).toThrow());
-  it("keeps the actual build code separate", () => {
-  });
 });
