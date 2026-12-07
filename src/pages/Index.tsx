@@ -837,6 +837,9 @@ import { db, ref, set, onValue, get } from "@/lib/firebase";
 import { MAIN_PAGES, type MainPage } from "@/lib/mainNavigation";
 import type { AnimeItem } from "@/data/animeData";
 import { toast } from "sonner";
+import AppOnlyLock, { type AppOnlyNotice } from "@/components/AppOnlyLock";
+import { useAppMode } from "@/lib/appMode";
+import { appWatchQuery, freeWebsiteEpisodes, isAppOnlyTarget, seriesPosition } from "@/lib/appOnlyLock";
 // FCM removed — push notifications no longer used
 import { isUnlockBlockActive } from "@/lib/unlockBlock";
 import { getCurrentDeviceFreeAccessExpiry, isAdGateCooldownActive, markAdGateShownNow } from "@/lib/unlockAccess";
@@ -1200,6 +1203,28 @@ const Index = () => {
     });
   }, []);
 
+  // APK mode: movies and most series episodes are app-only (website mode locks nothing).
+  const { cfg: appModeCfg } = useAppMode();
+  const appModeRef = useRef(appModeCfg.mode);
+  appModeRef.current = appModeCfg.mode;
+  const [appOnlyNotice, setAppOnlyNotice] = useState<AppOnlyNotice | null>(null);
+  const showAppOnlyIfLocked = useCallback((item: any, sIdx: number, eIdx: number): boolean => {
+    if (!item || !isAppOnlyTarget(item, sIdx, eIdx, appModeRef.current, navigator.userAgent)) return false;
+    const isSeries = item.type === "webseries";
+    const ep = isSeries ? item.seasons?.[sIdx]?.episodes?.[eIdx] : undefined;
+    const epNo = Number(ep?.episodeNumber) || undefined;
+    const total = isSeries ? seriesPosition(item.seasons, sIdx, eIdx).total : 0;
+    setAppOnlyNotice({
+      animeId: String(item.id || ""),
+      title: item.title,
+      poster: item.poster,
+      label: isSeries ? `S${sIdx + 1} · Episode ${epNo ?? eIdx + 1}` : "This movie",
+      query: isSeries ? appWatchQuery(sIdx, eIdx, epNo) : "",
+      freeCount: isSeries ? freeWebsiteEpisodes(total) : 0,
+    });
+    return true;
+  }, []);
+
   const checkAndShowAdGate = useCallback(async (anime?: AnimeItem, seasonIdx?: number, epIdx?: number, opts?: { inPlayer?: boolean }): Promise<boolean> => {
     // Returns true if access is granted, false if ad-gate shown
     const sIdx = seasonIdx ?? 0;
@@ -1216,6 +1241,7 @@ const Index = () => {
       ]);
       lockMeta = { ...(anime || {}), ...(fullItem || {}), ...(anMeta || {}) };
     }
+    if (lockMeta && showAppOnlyIfLocked(lockMeta, sIdx, eIdx)) return false;
     if (lockMeta && (isSeriesLocked(lockMeta as any) || isEpisodeLocked(lockMeta as any, sIdx, eIdx)) && !userIsPremium) {
       if (opts?.inPlayer) {
         showPlayerPremiumLock(lockMeta || anime, sIdx, eIdx);
@@ -1281,7 +1307,7 @@ const Index = () => {
       redirectToUnlockRequired(anime, seasonIdx, epIdx);
     }
     return false;
-  }, [isLoggedIn, unlockBlocked, saltIsPremium, hasFreeAccess, redirectToUnlockRequired, userIsPremium, navigate]);
+  }, [isLoggedIn, unlockBlocked, saltIsPremium, hasFreeAccess, redirectToUnlockRequired, userIsPremium, navigate, showAppOnlyIfLocked]);
 
   const [activePage, setActivePage] = useState<MainPage>(() => {
     // Priority: URL path → sessionStorage → "home". This makes /series, /movies,
@@ -2478,6 +2504,10 @@ const Index = () => {
         return;
       }
     }
+    if (showAppOnlyIfLocked({ ...anime, seasons: resolveAnimeSeasonsForLanguage(anime, resolveDefaultLanguage(anime)) || anime.seasons }, resolvedSeasonIdx ?? 0, resolvedEpIdx ?? 0)) {
+      inPlayerSwitchRef.current = false;
+      return;
+    }
 
     if (stale()) return;
     const isInlineSwitch = keepPlayerAliveRef.current;
@@ -3487,6 +3517,10 @@ const Index = () => {
 
   // Routed content must resolve before showing any tab beneath it. A plain, spinner-free
   // surface so returning never looks like loading.
+  if (appOnlyNotice && isWatchRoute && !playerState && !saltPlayerState) {
+    const id = appOnlyNotice.animeId;
+    return <div className="fixed inset-0 bg-background"><AppOnlyLock notice={appOnlyNotice} onDismiss={() => { setAppOnlyNotice(null); navigate(id ? buildAnimeRoute(id) : "/", { replace: true }); }} /></div>;
+  }
   if (isWatchRoute && !playerState && !saltPlayerState && backToWatchPending()) return <BackToWatchLoader />;
   if ((isWatchRoute && !playerState && !saltPlayerState && !closingBackRef.current) || (isAnimeRoute && !selectedAnime)) {
     return <div aria-busy="true" className="fixed inset-0 bg-background" />;
@@ -3806,6 +3840,7 @@ const Index = () => {
           }}
           suggestedAnime={suggestedAnimeImmediate}
         />
+        {appOnlyNotice && <AppOnlyLock notice={appOnlyNotice} inPlayer onDismiss={() => setAppOnlyNotice(null)} />}
         {playerLockNotice && (
           <PlayerPremiumLock
             title={playerLockNotice.title}
@@ -3821,6 +3856,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background" style={customBgImage ? { backgroundImage: `url(${customBgImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
+      {appOnlyNotice && <AppOnlyLock notice={appOnlyNotice} onDismiss={() => setAppOnlyNotice(null)} />}
       <Header onSearchClick={() => navigate("/search")} onProfileClick={() => handleNavigate("profile")} onOpenContent={(id) => { const a = allAnime.find(x => x.id === id); if (a) handleCardClick(a); }} animeTitles={allAnime.map(a => a.title)} onLogoClick={() => setChatOpen(prev => !prev)} chatOpen={chatOpen} showSearch={true} />
       <main
         className={`relative overflow-hidden pg-host ${showProfile ? "pg-host-under" : ""}`}

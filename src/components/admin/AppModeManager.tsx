@@ -60,7 +60,7 @@ export default function AppModeManager(_props: Props) {
     <div className="grid grid-cols-2 gap-2" role="group" aria-label="Website mode">
       {([["website", "Website", Globe], ["apk", "APK mode", Smartphone]] as const).map(([m, label, Icon]) => <Button key={m} variant="outline" disabled={!cfg || !!busy} aria-pressed={cfg?.mode === m} onClick={() => setMode(m)} className={`h-12 justify-start px-3 ${cfg?.mode === m ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground"}`}><Icon />{label}{cfg?.mode === m && <span className="ml-auto h-2 w-2 rounded-full bg-primary" />}</Button>)}
     </div>
-    {cfg?.mode === "apk" && <p className="mt-3 text-xs text-muted-foreground">App download page is live. Admin access stays open.</p>}
+    {cfg?.mode === "apk" && <p className="mt-3 text-xs text-muted-foreground">Website stays open. Movies and most series episodes now show "Go to App" (about 20% of each series stays free; series with 4 or fewer episodes are fully locked).</p>}
     <section id="release-panel-page" aria-label="Website app page" className="mt-6 space-y-4 border-t border-border py-5">
       <div className="flex items-center justify-between"><h3 className="text-base font-bold">Website · App download page</h3><Button asChild variant="link" size="sm"><a href={APP_PAGE_PATH} target="_blank" rel="noopener noreferrer">Preview<ExternalLink /></a></Button></div>
       <Field label="APK download link" id="page-url"><input id="page-url" className={input} type="url" placeholder="https://" {...pf("downloadUrl")} /></Field>
