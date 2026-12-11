@@ -1,3 +1,4 @@
+import AndroidGlyph from "@/components/AndroidGlyph";
 import { canCountView, hasWatchedEnough } from "@/lib/viewCountRule";
 import { fastValue } from "@/lib/fastValue";
 import { openDownloadFlow, sourceDownloadFilename, freeDownloadQuality, downloadNeedsAdFlow, downloadSelectionLimit, downloadStepsFor } from "@/lib/downloadFlow";
@@ -323,7 +324,7 @@ interface VideoPlayerProps {
   onClose: () => void;
   onLanguageChange?: (language: string) => void;
   onNextEpisode?: () => void;
-  episodeList?: { number: number; label?: string; combo?: boolean; title?: string; active: boolean; onClick: () => void; locked?: boolean; lockKind?: "premium" | "login" }[];
+  episodeList?: { number: number; label?: string; combo?: boolean; title?: string; active: boolean; onClick: () => void; locked?: boolean; lockKind?: "premium" | "login"; appOnly?: boolean }[];
   qualityOptions?: QualityOption[];
   audioTracks?: { language: string; label: string; link: string; audioUrl?: string; rawAudioUrl?: string; link480?: string; link720?: string; link1080?: string; link4k?: string }[];
   subtitleTracks?: { language?: string; label: string; url: string }[];
@@ -6001,11 +6002,13 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                         key={ep.number}
                         onClick={ep.onClick}
                         data-ep-active={ep.active ? "1" : undefined}
-                        title={ep.locked ? (ep.lockKind === "premium" ? "Premium only" : "Log in to watch") : undefined}
+                        title={ep.appOnly ? "App only — watch in the Android app" : ep.locked ? (ep.lockKind === "premium" ? "Premium only" : "Log in to watch") : undefined}
                         className={`relative flex-shrink-0 ${ep.combo ? 'min-w-[60px] px-2 text-[11px]' : 'w-12 text-[12px]'} h-11 rounded-lg font-bold transition-[background-color,border-color,color,transform,box-shadow] duration-300 ease-out flex items-center justify-center ${
                           ep.active
                             ? 'bg-gradient-to-br from-amber-400/30 to-yellow-500/15 border border-amber-400/60 scale-[1.04] text-amber-600 dark:text-amber-300'
-                            : ep.locked
+                            : ep.appOnly
+                              ? 'app-ep-chip active:scale-95'
+                              : ep.locked
                               ? 'bg-amber-500/10 text-amber-200/80 border border-amber-400/35 active:scale-95'
                               : 'bg-foreground/[0.06] text-foreground border border-border active:scale-95'
                         }`}
@@ -6016,7 +6019,11 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                             <span className="mt-[3px] text-[7.5px] font-extrabold tracking-[0.12em] text-fuchsia-300">COMBO</span>
                           </span>
                         ) : (ep.label || String(ep.number).padStart(2, '0'))}
-                        {ep.locked && (
+                        {ep.appOnly ? (
+                          <span aria-label="App only" className="app-ep-badge absolute -top-1.5 -right-1.5 h-[18px] w-[18px] rounded-full flex items-center justify-center">
+                            <AndroidGlyph className="w-3 h-3" />
+                          </span>
+                        ) : ep.locked && (
                           <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-amber-400 text-black flex items-center justify-center shadow">
                             <Lock className="w-2.5 h-2.5" strokeWidth={3} />
                           </span>
@@ -6413,11 +6420,13 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                   <button
                     key={ep.number}
                     onClick={() => { ep.onClick(); closeInlineSheets(); }}
-                    title={ep.locked ? (ep.lockKind === "premium" ? "Premium only" : "Log in to watch") : undefined}
+                    title={ep.appOnly ? "App only — watch in the Android app" : ep.locked ? (ep.lockKind === "premium" ? "Premium only" : "Log in to watch") : undefined}
                     className={`relative aspect-square rounded-lg ${ep.combo ? 'text-[10px] col-span-1 leading-tight' : 'text-sm'} font-bold transition-colors flex items-center justify-center ${
                       ep.active
                         ? 'bg-gradient-to-br from-amber-400/30 to-yellow-500/20 text-amber-300 border border-amber-400/70'
-                        : ep.locked
+                        : ep.appOnly
+                          ? 'app-ep-chip active:scale-95'
+                          : ep.locked
                           ? 'bg-amber-500/10 text-amber-200/80 border border-amber-400/35 active:scale-95'
                           : 'bg-white/[0.06] text-white/85 border border-white/10 active:scale-95'
                     }`}
@@ -6428,7 +6437,11 @@ const VideoPlayer = ({ src, title, subtitle, poster, anime, selectedLanguage, on
                         <span className="mt-1 text-[7px] font-extrabold tracking-[0.1em] text-fuchsia-300">COMBO</span>
                       </span>
                     ) : (ep.label || String(ep.number).padStart(2, '0'))}
-                    {ep.locked && (
+                    {ep.appOnly ? (
+                          <span aria-label="App only" className="app-ep-badge absolute -top-1.5 -right-1.5 h-[18px] w-[18px] rounded-full flex items-center justify-center">
+                            <AndroidGlyph className="w-3 h-3" />
+                          </span>
+                        ) : ep.locked && (
                       <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-amber-400 text-black flex items-center justify-center shadow">
                         <Lock className="w-2.5 h-2.5" strokeWidth={3} />
                       </span>

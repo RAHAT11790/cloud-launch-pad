@@ -1,9 +1,10 @@
+import AndroidGlyph from "@/components/AndroidGlyph";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MagnifyingGlass, Lock, PlayCircle, X } from "@phosphor-icons/react";
 import { matchesEpisode } from "@/lib/episodeSearch";
 
-type Episode = { number: number; label?: string; combo?: boolean; title?: string; active: boolean; onClick: () => void; locked?: boolean; lockKind?: "premium" | "login" };
+type Episode = { number: number; label?: string; combo?: boolean; title?: string; active: boolean; onClick: () => void; locked?: boolean; lockKind?: "premium" | "login"; appOnly?: boolean };
 
 /** Small Telegram-like popup: type an episode number or title, tap a result to play it. */
 export default function EpisodeSearchPopup({ episodes, onClose }: { episodes: Episode[]; onClose: () => void }) {
@@ -41,7 +42,7 @@ export default function EpisodeSearchPopup({ episodes, onClose }: { episodes: Ep
                 <span className="block text-[14px] font-bold truncate">{ep.combo ? `Episodes ${ep.label}` : `Episode ${ep.number}`}</span>
                 {ep.title && ep.title.trim().toLowerCase() !== (ep.combo ? `episodes ${ep.label}` : `episode ${ep.number}`).toLowerCase() && <span className="block text-[12px] text-muted-foreground truncate">{ep.title}</span>}
               </span>
-              {ep.locked ? <Lock size={18} weight="fill" className="text-primary shrink-0" /> : ep.active ? <span className="text-[11px] font-bold text-primary shrink-0">Playing</span> : <PlayCircle size={22} weight="duotone" className="text-primary shrink-0" />}
+              {ep.appOnly ? <span className="app-ep-badge h-6 shrink-0 rounded-full px-2 inline-flex items-center gap-1 text-[10px] font-black"><AndroidGlyph className="w-3.5 h-3.5" />APP</span> : ep.locked ? <Lock size={18} weight="fill" className="text-primary shrink-0" /> : ep.active ? <span className="text-[11px] font-bold text-primary shrink-0">Playing</span> : <PlayCircle size={22} weight="duotone" className="text-primary shrink-0" />}
             </button>
           ))}
         </div>

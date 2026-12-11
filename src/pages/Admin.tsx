@@ -1,5 +1,5 @@
+import { APP_PUSH_SLUG, normalizeWorkerBase, sendAppReleasePush } from "@/lib/appPush";
 import { LinkSectionTabs, DirectLinkField, type LinkSection } from "@/components/admin/LinkSourceSwitch";
-import { tagTelegramLinkLive } from "@/lib/telegramUtm";
 import { isGuestRecord, isLegacyGuestCleanupCandidate, guestCleanupBatches } from "@/lib/guestPersistence";
 import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue, useTransition, startTransition, forwardRef, memo, lazy, Suspense } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
@@ -422,6 +422,88 @@ const ROUTER_FUNCTIONS: Array<{ slug: string; label: string; isNew?: boolean; ba
 ];
 
 
+// Save & Notify → Android push. Runs after the release is saved; never blocks the save.
+const notifyAppPush = async (releaseIds: string[]) => {
+ if (!releaseIds.length) return;
+ const { configured, results } = await sendAppReleasePush(releaseIds);
+ if (!configured) { toast.message("App push skipped — set Worker URL + key in EGD Router → App Push"); return; }
+ const ok = results.filter((r) => r.ok).length;
+ if (ok === results.length) toast.success(`📲 App push sent (${ok})`);
+ else toast.error(`App push failed: ${results.find((r) => !r.ok)?.detail || "unknown"}`);
+};
+
+// EGD Router row for the Android push worker — different from the other rows:
+// it needs the Worker URL AND its key. Saved at settings/functionOverrides/app-push.
+const AppPushRouterRow = ({ inputClass, btnPrimary, btnSecondary }: { inputClass: string; btnPrimary: string; btnSecondary: string }) => {
+ const [url, setUrl] = useState("");
+ const [key, setKey] = useState("");
+ const [on, setOn] = useState(false);
+ const [saving, setSaving] = useState(false);
+ const [testing, setTesting] = useState(false);
+ const [health, setHealth] = useState<{ ok: boolean; text: string } | null>(null);
+ useEffect(() => onValue(ref(db, `settings/functionOverrides/${APP_PUSH_SLUG}`), (snap) => {
+  const v = snap.val() || {};
+  setUrl(String(v.customUrl || ""));
+  setKey(String(v.pushKey || ""));
+  setOn(Boolean(v.customUrl) && v.enabled !== false);
+ }), []);
+ const save = async () => {
+  const base = normalizeWorkerBase(url);
+  if (url.trim() && !base) { toast.error("Paste a valid https Worker URL"); return; }
+  if (base && !key.trim()) { toast.error("Paste the Worker key too"); return; }
+  setSaving(true);
+  try {
+   const active = Boolean(base && key.trim()) && on;
+   await set(ref(db, `settings/functionOverrides/${APP_PUSH_SLUG}`), { enabled: active, customUrl: base, pushKey: key.trim(), updatedAt: Date.now(), source: "egd-router" });
+   setUrl(base);
+   toast.success(active ? "App push worker saved" : "App push disabled");
+  } catch (e: any) { toast.error(e?.message || "Save failed"); }
+  finally { setSaving(false); }
+ };
+ const test = async () => {
+  const base = normalizeWorkerBase(url);
+  if (!base) { toast.error("Paste the Worker URL first"); return; }
+  setTesting(true);
+  try {
+   const r = await fetch(`${base}/health`, { cache: "no-store" });
+   const d = await r.json().catch(() => ({}));
+   const ready = r.ok && d?.ok === true && d?.configured?.pushKey !== false && d?.configured?.serviceAccount !== false;
+   setHealth({ ok: ready, text: ready ? `Online · topic ${d?.topic || "all"}` : `Not ready (HTTP ${r.status})` });
+  } catch { setHealth({ ok: false, text: "Worker unreachable" }); }
+  finally { setTesting(false); }
+ };
+ return (
+  <div className="rounded-xl border bg-zinc-900/40 p-3 min-w-0 border-cyan-500/30">
+   <div className="flex items-center justify-between gap-2 mb-2">
+    <div className="min-w-0">
+     <div className="text-xs font-semibold text-white flex items-center gap-1.5">App Push (Android)
+      <span className="text-[8px] font-bold px-1.5 py-0.5 rounded border tracking-wider bg-cyan-500/20 text-cyan-300 border-cyan-500/40">WORKER + KEY</span>
+     </div>
+     <div className="text-[10px] text-zinc-500">{APP_PUSH_SLUG} · used by Save &amp; Notify</div>
+    </div>
+    <button onClick={() => setOn((v) => !v)} aria-label="Toggle app push"
+     className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ${on ? 'bg-emerald-600' : 'bg-zinc-600'}`}>
+     <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4.5' : 'translate-x-0.5'}`} />
+    </button>
+   </div>
+   <label className="text-[10px] text-zinc-400 mb-1 block">Worker URL</label>
+   <input aria-label="App push worker URL" value={url} onChange={(e) => { setUrl(e.target.value); if (e.target.value.trim()) setOn(true); }}
+    placeholder="https://your-worker.workers.dev" className={inputClass + " w-full text-[11px] mb-2"} />
+   <label className="text-[10px] text-zinc-400 mb-1 block">Worker key</label>
+   <input aria-label="App push worker key" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Push key" className={inputClass + " w-full text-[11px]"} />
+   <div className="flex flex-wrap gap-1.5 mt-2 items-center">
+    <button onClick={save} disabled={saving} className={`${btnPrimary} !px-2 !py-1 !text-[10px] inline-flex items-center gap-1`}>
+     {saving ? <Loader2 className="animate-spin" size={10} /> : <Save size={10} />} Save
+    </button>
+    <button onClick={test} disabled={testing} className={`${btnSecondary} !px-2 !py-1 !text-[10px] inline-flex items-center gap-1`}>
+     {testing ? <Loader2 className="animate-spin" size={10} /> : <span>📡</span>} Test
+    </button>
+    {health && <span className={`text-[10px] px-1.5 py-1 rounded ${health.ok ? "bg-emerald-500/15 text-emerald-300" : "bg-red-500/15 text-red-300"}`}>{health.ok ? "✓" : "✕"} {health.text}</span>}
+   </div>
+  </div>
+ );
+};
+
 const FunctionUrlOverrides = ({ glassCard, inputClass, btnPrimary, btnSecondary }: { glassCard: string; inputClass: string; btnPrimary: string; btnSecondary: string }) => {
  const [urls, setUrls] = useState<Record<string, string>>({});
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});
@@ -513,6 +595,7 @@ const FunctionUrlOverrides = ({ glassCard, inputClass, btnPrimary, btnSecondary 
  </div>
 
  <div className="space-y-2">
+  <AppPushRouterRow inputClass={inputClass} btnPrimary={btnPrimary} btnSecondary={btnSecondary} />
   {ROUTER_FUNCTIONS.map(({ slug, label, isNew, badgeText, badgeTone, defaultUrl }) => {
  const res = testResult[slug];
   const isDefault = normalizeFunctionEndpointUrl(slug, (urls[slug] || "").trim()) === defaultUrl;
@@ -5077,11 +5160,11 @@ type MoviePartEditor = { partNumber: number; title?: string; link: string; link4
  // Build inline keyboard buttons array
  const inlineButtons: { text: string; url: string }[] = [];
  if (tgButtonLink) {
- inlineButtons.push({ text: normalizeTelegramButtonText(tgDefaultButtonName), url: tagTelegramLinkLive(tgButtonLink) });
+ inlineButtons.push({ text: normalizeTelegramButtonText(tgDefaultButtonName), url: tgButtonLink });
  }
  tgButtons.forEach(btn => {
  if (btn.name.trim() && btn.url.trim()) {
- inlineButtons.push({ text: normalizeTelegramButtonText(btn.name.trim()), url: tagTelegramLinkLive(btn.url.trim()) });
+ inlineButtons.push({ text: normalizeTelegramButtonText(btn.name.trim()), url: btn.url.trim() });
  }
  });
 
@@ -5122,8 +5205,10 @@ type MoviePartEditor = { partNumber: number; title?: string; link: string; link4
  return { rawText };
  }
  })();
- if (!response.ok || data?.error) {
- results.push({ id: chatId, ok: false, error: data?.error || 'API error' });
+ const sentMessageId = data?.result?.message_id || data?.message_id;
+ // A post counts as sent only when Telegram returned the new message id.
+ if (!response.ok || data?.error || data?.ok === false || !sentMessageId) {
+ results.push({ id: chatId, ok: false, error: data?.error || data?.description || (response.ok ? 'Telegram did not confirm the post' : `API error ${response.status}`) });
  } else {
  results.push({ id: chatId, ok: true, messageId: data?.result?.message_id || data?.message_id });
  // Save to Firebase for future button URL editing
@@ -5209,7 +5294,7 @@ ${boxes}
 
 ━━━━━━━━━━━━━━━━━━━
 ${tgBulkFooter}
-🌐 <a href="${tagTelegramLinkLive(liveSiteOrigin() + "/")}"><b>${liveSiteOrigin().replace(/^https?:\/\//, "")}</b></a>`;
+🌐 <a href="${liveSiteOrigin()}"><b>${liveSiteOrigin().replace(/^https?:\/\//, "")}</b></a>`;
 
  const channelIds = tgChannelId.split(/[,\n]+/).map(id => id.trim()).filter(Boolean);
  if (channelIds.length === 0) { toast.error("Enter at least one channel ID"); return; }
@@ -5234,8 +5319,8 @@ ${tgBulkFooter}
  body: JSON.stringify({ chatId, caption, freeAccessUserId: "telegram_bulk" }),
  });
  const data = await res.json().catch(() => ({}));
- if (!res.ok || data?.error) {
- failures.push(`${chatId}: ${data?.error || 'API error'}`);
+ if (!res.ok || data?.error || data?.ok === false || !(data?.result?.message_id || data?.message_id)) {
+ failures.push(`${chatId}: ${data?.error || data?.description || 'Telegram did not confirm the post'}`);
  } else {
  okCount++;
  }
@@ -6790,6 +6875,7 @@ ${tgBulkFooter}
  endEp: episodeEnd?.episodeNumber || episode?.episodeNumber || parseInt(wsNotifyEpisode) + 1,
  }];
 
+ const savedReleaseIds: string[] = [];
  try {
  for (const r of rangesToPublish) {
   setAdminBusyTask("Adding new release…");
@@ -6799,6 +6885,7 @@ ${tgBulkFooter}
  contentType: "webseries",
  title: ctxForm.title,
  poster: ctxForm.poster || "",
+ backdrop: ctxForm.backdrop || "",
  year: ctxForm.year || "N/A",
  rating: ctxForm.rating || "N/A",
  visibility: ctxForm.visibility || "public",
@@ -6831,9 +6918,12 @@ ${tgBulkFooter}
  weeklyEnabled: ctxForm.weeklyEnabled === true,
  weeklyEveryDays: Math.max(1, Number(ctxForm.weeklyEveryDays) || 7),
  };
- await set(push(ref(db, "newEpisodeReleases")), newRelease);
+ const releaseRef = push(ref(db, "newEpisodeReleases"));
+ await set(releaseRef, newRelease);
+ if (releaseRef.key) savedReleaseIds.push(releaseRef.key);
  }
   setAdminBusyTask(null);
+  void notifyAppPush(savedReleaseIds);
  toast.success(rangesToPublish.length > 1
  ? `✅ ${rangesToPublish.length} new release entries added (multi-range)!`
  : "✅ New Release added!");
@@ -7598,6 +7688,7 @@ ${tgBulkFooter}
  contentType: "movie",
  title: ctxForm.title,
  poster: ctxForm.poster || "",
+ backdrop: ctxForm.backdrop || "",
  year: ctxForm.year || "N/A",
  rating: ctxForm.rating || "N/A",
  visibility: ctxForm.visibility || "public",
@@ -7609,9 +7700,11 @@ ${tgBulkFooter}
   lockUntil: Number(ctxForm.lockUntil || 0) || 0,
   episodeLocks: buildEpisodeLockIndex(ctxForm) || {},
  };
- await set(push(ref(db, "newEpisodeReleases")), newRelease);
+ const movieReleaseRef = push(ref(db, "newEpisodeReleases"));
+ await set(movieReleaseRef, newRelease);
  setAdminBusyTask(null);
  toast.success("✅ New Release added!");
+ void notifyAppPush(movieReleaseRef.key ? [movieReleaseRef.key] : []);
 
     // Browser push removed.
 

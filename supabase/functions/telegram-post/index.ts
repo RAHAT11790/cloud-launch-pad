@@ -39,23 +39,10 @@ const json = (data: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-// Links to our own site carry utm_source=telegram so Telegram visits show up in traffic reports.
-const OWN_SITE_HOSTS = ["rsanime03.lovable.app", "rsanime03.online", "www.rsanime03.online"];
-const tagTelegramLink = (url: string): string => {
-  try {
-    const u = new URL(url);
-    const hosts = new Set([...OWN_SITE_HOSTS, ...rsSiteMemo.hosts]);
-    if (!hosts.has(u.hostname.toLowerCase()) || u.searchParams.has("utm_source")) return url;
-    u.searchParams.set("utm_source", "telegram");
-    u.searchParams.set("utm_medium", "social");
-    return u.toString();
-  } catch { return url; }
-};
-
 const buildKeyboard = (buttons: InlineButton[]) => ({
   inline_keyboard: buttons
     .filter((btn) => btn?.text && btn?.url)
-    .map((btn) => [{ text: btn.text, url: tagTelegramLink(String(btn.url)) }]),
+    .map((btn) => [{ text: btn.text, url: String(btn.url) }]),
 });
 
 // ========== /start WELCOME MESSAGE ==========

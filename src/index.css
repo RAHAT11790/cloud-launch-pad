@@ -4419,7 +4419,14 @@ textarea.release-input { resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .apk-logo { animation: none; } }
 
 /* App-only lock (APK mode) */
-.app-lock-scrim { background: linear-gradient(to top, hsl(var(--background)) 18%, hsl(var(--background) / 0.82) 55%, hsl(var(--background) / 0.55)); }
-.app-lock-card { background: hsl(var(--card) / 0.94); border: 1px solid hsl(var(--primary) / 0.28); box-shadow: 0 24px 60px -12px hsl(var(--primary) / 0.35); backdrop-filter: blur(14px); }
-.app-lock-badge { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); box-shadow: 0 0 0 4px hsl(var(--card)), 0 6px 18px hsl(var(--primary) / 0.5); }
-.app-lock-primary { background: linear-gradient(100deg, hsl(var(--primary)), hsl(var(--accent))); color: hsl(var(--primary-foreground)); box-shadow: 0 10px 28px -6px hsl(var(--primary) / 0.6); }
+.app-lock-scrim { background: hsl(var(--background) / 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.app-lock-sheet { --droid: 142 70% 45%; background: hsl(var(--card)); border: 1px solid hsl(var(--droid) / 0.28); box-shadow: 0 -18px 60px -14px hsl(var(--droid) / 0.35); animation: app-lock-rise .32s cubic-bezier(.2,.9,.25,1) both; }
+.app-lock-hero-fade { background: linear-gradient(to bottom, hsl(var(--card) / 0.15), hsl(var(--card) / 0.65) 60%, hsl(var(--card))); }
+.app-lock-droid { background: hsl(var(--droid)); color: hsl(var(--background)); box-shadow: 0 0 0 3px hsl(var(--card)), 0 8px 22px hsl(var(--droid) / 0.5); }
+.app-lock-pill { background: hsl(var(--droid) / 0.15); color: hsl(var(--droid)); border: 1px solid hsl(var(--droid) / 0.35); }
+.app-lock-perk { background: hsl(var(--foreground) / 0.05); border: 1px solid hsl(var(--border)); }
+.app-lock-primary { background: linear-gradient(100deg, hsl(142 70% 42%), hsl(160 75% 38%)); color: hsl(0 0% 100%); box-shadow: 0 10px 28px -8px hsl(142 70% 42% / 0.65); }
+@keyframes app-lock-rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* App-only episode chips (APK mode): Android badge instead of the premium lock. */
+.app-ep-chip { background: hsl(142 70% 45% / 0.08); border: 1px dashed hsl(142 70% 45% / 0.45); color: hsl(var(--foreground) / 0.55); }
+.app-ep-badge { background: hsl(142 70% 45%); color: hsl(0 0% 100%); box-shadow: 0 0 0 2px hsl(var(--background)); }

@@ -3165,6 +3165,7 @@ const Index = () => {
     active: i === (playerState?.epIdx ?? 0),
     locked: ((!userIsPremium || isGuestVisitor()) && isTimeLockedTarget(playerState?.anime, playerState?.seasonIdx ?? 0, i)) || (isGuestVisitor() && isGuestEpisodeBlocked(i)),
     lockKind: ((!userIsPremium || isGuestVisitor()) && isTimeLockedTarget(playerState?.anime, playerState?.seasonIdx ?? 0, i)) ? "premium" as const : "login" as const,
+    appOnly: isAppOnlyTarget(playerState?.anime, playerState?.seasonIdx ?? 0, i, appModeCfg.mode, navigator.userAgent),
     onClick: async () => {
       const season = playerState!.anime.seasons![playerState!.seasonIdx ?? 0];
       const clickedEp = season.episodes[i];
