@@ -72,6 +72,7 @@ const Admin = lazyWithReload(() => import("@/pages/Admin"));
 const LuckySpinPage = lazyWithReload(() => import("./pages/LuckySpinPage"));
 const DownloadPage = lazyWithReload(() => import("./pages/DownloadPage"));
 const ApkLandingPage = lazyWithReload(() => import("./pages/ApkLandingPage"));
+const AdsPage = lazyWithReload(() => import("./pages/AdsPage"));
 const queryClient = new QueryClient();
 
 /** Standalone pages fade in softly (opacity only, so fixed layouts never shift). */
@@ -99,6 +100,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <Routes>
+          <Route path="/ads" element={<Suspense fallback={<RouteFallback />}><AdsPage /></Suspense>} />
           <Route path="/app" element={<Suspense fallback={<RouteFallback />}><ApkLandingPage /></Suspense>} />
           <Route path="/download" element={<Suspense fallback={<RouteFallback />}><DownloadPage /></Suspense>} />
           <Route path="/admin" element={<Suspense fallback={<RouteFallback />}><Fade><Admin /></Fade></Suspense>} />

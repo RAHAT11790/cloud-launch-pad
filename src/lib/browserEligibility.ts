@@ -46,7 +46,7 @@ export function browserBrands(nav: Navigator): string[] | null {
 }
 /** The admin panel (also opened from the Telegram mini app) and the APK download page are never browser-gated. */
 export function browserGateApplies(pathname: string) {
-  return !/^\/admin(?:\/|$)/.test(pathname) && !/^\/app(?:\/|$)/.test(pathname);
+  return !/^\/admin(?:\/|$)/.test(pathname) && !/^\/(?:app|ads)(?:\/|$)/.test(pathname);
 }
 export function chromeLaunchUrl(url: string, ua: string): string {
   const parsed = new URL(url);
