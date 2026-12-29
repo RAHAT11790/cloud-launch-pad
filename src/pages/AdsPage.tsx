@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { getAdsterraConfig, isHttpAdUrl } from "@/lib/adsterraAds";
-import { pickAppAdFormat, type AppAdFormat } from "@/lib/appAdsPick";
 
 // Ad-only page for the Android app's WebView: runs the admin-saved Adsterra
-// Popunder (70%) or Smartlink (30%) on the site's own domain. Nothing else.
+// Popunder on the site's own domain. Popunder only: no Smartlink, nothing else.
 const SCRIPT_WAIT_MS = 6000;
 const OPEN_VERIFY_MS = 1500;
 
@@ -37,19 +36,18 @@ function injectSnippet(snippet: string, host: HTMLElement, onError: () => void, 
 
 export default function AdsPage() {
   const [phase, setPhase] = useState<"loading" | "tap" | "done">("loading");
-  const smartlink = useRef("");
   const settled = useRef(false);
   const left = useRef(0);
 
   useEffect(() => {
     let alive = true;
     let timer = 0;
-    const finish = (kind: AppAdFormat) => { if (alive) { setPhase("done"); tellApp(kind); } };
-    const goSmartlink = () => {
-      if (settled.current) return;
+    const fail = () => {
+      window.clearTimeout(timer);
+      if (!alive || settled.current) return;
       settled.current = true;
-      if (smartlink.current) { tellApp("smartlink"); window.location.replace(smartlink.current); }
-      else finish("none");
+      setPhase("done");
+      tellApp("none");
     };
     const onLeave = () => { left.current = Date.now(); };
     const onHide = () => { if (document.visibilityState === "hidden") onLeave(); };
@@ -58,17 +56,14 @@ export default function AdsPage() {
 
     void getAdsterraConfig().then((cfg) => {
       if (!alive) return;
-      const on = cfg.enabled !== false;
-      const pop = on ? cfg.popunder.trim() : "";
-      smartlink.current = on && isHttpAdUrl(cfg.directLink.trim()) ? cfg.directLink.trim() : "";
-      const kind = pickAppAdFormat(Math.random(), !!pop, !!smartlink.current);
-      if (kind !== "popunder") { goSmartlink(); return; }
-      timer = window.setTimeout(goSmartlink, SCRIPT_WAIT_MS);
-      injectSnippet(pop, document.body, () => { window.clearTimeout(timer); goSmartlink(); }, () => {
+      const pop = cfg.enabled !== false ? cfg.popunder.trim() : "";
+      if (!pop) { fail(); return; }
+      timer = window.setTimeout(fail, SCRIPT_WAIT_MS);
+      injectSnippet(pop, document.body, fail, () => {
         window.clearTimeout(timer);
         if (alive && !settled.current) setPhase("tap");
       });
-    });
+    }).catch(fail);
     return () => {
       alive = false;
       window.clearTimeout(timer);
@@ -77,16 +72,15 @@ export default function AdsPage() {
     };
   }, []);
 
-  // The Popunder tag opens its sponsor tab on this tap; if nothing opened, the Smartlink takes over.
+  // The Popunder tag opens its sponsor tab on the visitor's own tap; a tap that opened nothing leaves the page ready for the next one.
   const onTap = () => {
     if (settled.current) return;
     const asked = Date.now();
     window.setTimeout(() => {
-      if (settled.current) return;
-      if (left.current >= asked) { settled.current = true; setPhase("done"); tellApp("popunder"); return; }
+      if (settled.current || left.current < asked) return;
       settled.current = true;
-      if (smartlink.current) { tellApp("smartlink"); window.location.replace(smartlink.current); }
-      else { setPhase("done"); tellApp("none"); }
+      setPhase("done");
+      tellApp("popunder");
     }, OPEN_VERIFY_MS);
   };
 
